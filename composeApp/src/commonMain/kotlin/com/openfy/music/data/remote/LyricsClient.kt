@@ -96,12 +96,13 @@ object LyricsClient {
     ): LyricsData? = withContext(Dispatchers.IO) {
         try {
             val visitorData = YouTubeAudioResolver.getOrFetchVisitorData()
+            val iosMusicVer = RemoteConfigManager.current.value.ytClientVersion("IOS_MUSIC", "7.01.05")
             val url = "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false"
             val payload = buildJsonObject {
                 putJsonObject("context") {
                     putJsonObject("client") {
                         put("clientName", "IOS_MUSIC")
-                        put("clientVersion", "7.01.05")
+                        put("clientVersion", iosMusicVer)
                         put("clientId", "26")
                         put("hl", "en")
                         put("gl", "US")
@@ -115,9 +116,9 @@ object LyricsClient {
 
             val resp = NetworkClient.client.post(url) {
                 contentType(ContentType.Application.Json)
-                header("User-Agent", "com.google.ios.youtubemusic/7.01.05 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)")
+                header("User-Agent", "com.google.ios.youtubemusic/$iosMusicVer (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)")
                 header("X-YouTube-Client-Name", "26")
-                header("X-YouTube-Client-Version", "7.01.05")
+                header("X-YouTube-Client-Version", iosMusicVer)
                 setBody(payload.toString())
             }
 

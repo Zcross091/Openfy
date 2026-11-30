@@ -5,27 +5,44 @@
 </p>
 
 <p align="center">
-  <strong>A cross-platform music streaming application for Android and iOS, looking just like Spotify with the power of RVX YouTube Music under the hood.</strong>
+  <strong>Connect Spotify & YouTube Music at once — like, build playlists, and save tracks across both accounts simultaneously inside a Spotify-grade Windows, macOS, Android & iOS client.</strong>
 </p>
 
 <p align="center">
+  <a href="https://github.com/Zcross091/Openfy/actions/workflows/test.yml">
+    <img src="https://github.com/Zcross091/Openfy/actions/workflows/test.yml/badge.svg" alt="KMP Tests"/>
+  </a>
   <a href="https://github.com/Zcross091/Openfy/actions/workflows/build.yml">
-    <img src="https://github.com/Zcross091/Openfy/actions/workflows/build.yml/badge.svg" alt="Android Build Status"/>
+    <img src="https://github.com/Zcross091/Openfy/actions/workflows/build.yml/badge.svg" alt="Android Build"/>
+  </a>
+  <a href="https://github.com/Zcross091/Openfy/actions/workflows/build-windows.yml">
+    <img src="https://github.com/Zcross091/Openfy/actions/workflows/build-windows.yml/badge.svg" alt="Windows Build"/>
+  </a>
+  <a href="https://github.com/Zcross091/Openfy/actions/workflows/build-macos.yml">
+    <img src="https://github.com/Zcross091/Openfy/actions/workflows/build-macos.yml/badge.svg" alt="macOS Build"/>
   </a>
   <a href="https://github.com/Zcross091/Openfy/actions/workflows/build-ios.yml">
-    <img src="https://github.com/Zcross091/Openfy/actions/workflows/build-ios.yml/badge.svg" alt="iOS Build Status"/>
+    <img src="https://github.com/Zcross091/Openfy/actions/workflows/build-ios.yml/badge.svg" alt="iOS Build"/>
   </a>
   <a href="https://github.com/Zcross091/Openfy/releases/latest">
     <img src="https://img.shields.io/github/v/release/Zcross091/Openfy?label=Latest%20Release&color=1DB954" alt="Latest Release"/>
   </a>
-  <img src="https://img.shields.io/badge/Platform-Android%20%7C%20iOS%2016%2B-3DDC84?logo=apple&logoColor=white" alt="Android & iOS"/>
-  <img src="https://img.shields.io/badge/UI-Compose%20Multiplatform-4285F4?logo=jetpackcompose&logoColor=white" alt="Compose Multiplatform"/>
-  <img src="https://img.shields.io/badge/Language-Kotlin%202.0.21%20%7C%20Swift%206-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin & Swift"/>
-  <img src="https://img.shields.io/badge/Audio-ExoPlayer%20%7C%20AVPlayer-FF0000?logo=youtube&logoColor=white" alt="Audio Engines"/>
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Android%20%7C%20iOS-3DDC84?logo=kotlin&logoColor=white" alt="Windows, macOS, Android & iOS"/>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"/>
   </a>
 </p>
+
+---
+
+## 🔄 Dual-Account Sync (Spotify + YouTube Music)
+
+Unlike read-only bridges, Openfy writes directly to **both** connected services in parallel:
+
+- **Unified `+` Add-to-Playlist Sheet**: One bottom sheet lists playlists from both **Spotify** and **YouTube Music** with multi-select checkboxes, cross-service playlist creation, a single **Save** action, per-playlist status feedback, **Retry Failed**, and **Rollback**.
+- **ISRC-Backed Cross-Service Matching (`TrackIdMapper`)**: Matches tracks across Spotify (`external_ids.isrc`) and YouTube Music with normalized `title::artist` slug fallback instead of blind search guesses.
+- **Dual Heart Likes**: Tapping Heart likes or unlikes the track concurrently on all connected accounts, rolling back local UI state cleanly if every backend fails.
+- **Zero Plaintext Cookies & OTA Remote Config**: Session cookies (`sp_dc`, `SAPISID`) are encrypted at rest via `CookieCrypto` (AndroidKeyStore / Desktop AES-GCM), and fragile client versions & TOTP parameters auto-update via `.github/remote-config.json`.
 
 ---
 
@@ -57,8 +74,10 @@
 </p>
 
 * **Official Releases Hub**: [**All Openfy Releases**](https://github.com/Zcross091/Openfy/releases)
-* **Latest Direct Android APK**: [**Openfy.apk**](https://github.com/Zcross091/Openfy/releases/latest/download/Openfy.apk)
-* **Latest Direct iOS IPA**: [**Openfy.ipa**](https://github.com/Zcross091/Openfy/releases/latest/download/Openfy.ipa)
+* **Windows Desktop**: [**Openfy-Setup.exe**](https://github.com/Zcross091/Openfy/releases/latest/download/Openfy-Setup.exe) · [**Openfy.msi**](https://github.com/Zcross091/Openfy/releases/latest/download/Openfy.msi) · [**Openfy-windows-x64.zip**](https://github.com/Zcross091/Openfy/releases/latest/download/Openfy-windows-x64.zip)
+* **macOS Desktop (Apple Silicon & Intel)**: [**Openfy.dmg**](https://github.com/Zcross091/Openfy/releases/latest/download/Openfy.dmg) · [**Openfy.pkg**](https://github.com/Zcross091/Openfy/releases/latest/download/Openfy.pkg) · [**Openfy-macos.zip**](https://github.com/Zcross091/Openfy/releases/latest/download/Openfy-macos.zip)
+* **Android APK**: [**Openfy.apk**](https://github.com/Zcross091/Openfy/releases/latest/download/Openfy.apk)
+* **iOS IPA**: [**Openfy.ipa**](https://github.com/Zcross091/Openfy/releases/latest/download/Openfy.ipa)
 
 ---
 

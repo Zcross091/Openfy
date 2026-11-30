@@ -126,16 +126,29 @@ object PureSha1 {
 }
 
 object SpotifyTotp {
-    private const val RAW_SECRET = ",7/*F(\"rLJ2oxaKL^f+E1xvP@N"
-    const val VERSION = 61
+    private const val DEFAULT_RAW_SECRET = ",7/*F(\"rLJ2oxaKL^f+E1xvP@N"
+    const val DEFAULT_VERSION = 61
 
-    private val keyBytes by lazy {
+    val VERSION: Int
+        get() = RemoteConfigManager.current.value.spotifyTotpVersion.takeIf { it > 0 } ?: DEFAULT_VERSION
+
+    private var cachedSecretSource: String? = null
+    private var cachedKeyBytes: ByteArray = ByteArray(0)
+
+    private fun getKeyBytes(): ByteArray {
+        val raw = RemoteConfigManager.current.value.spotifyTotpSecret.takeIf { it.isNotEmpty() } ?: DEFAULT_RAW_SECRET
+        if (raw == cachedSecretSource && cachedKeyBytes.isNotEmpty()) {
+            return cachedKeyBytes
+        }
         val rStr = buildString {
-            RAW_SECRET.forEachIndexed { idx, c ->
+            raw.forEachIndexed { idx, c ->
                 append(c.code xor (idx % 33 + 9))
             }
         }
-        rStr.encodeToByteArray()
+        return rStr.encodeToByteArray().also {
+            cachedSecretSource = raw
+            cachedKeyBytes = it
+        }
     }
 
     fun generateTotp(timestampMs: Long = getTimeMillis()): String {
@@ -144,7 +157,7 @@ object SpotifyTotp {
         for (i in 0 until 8) {
             buffer[7 - i] = ((counter ushr (i * 8)) and 0xFF).toByte()
         }
-        val hash = PureSha1.hmacSha1(keyBytes, buffer)
+        val hash = PureSha1.hmacSha1(getKeyBytes(), buffer)
         val offset = (hash.last().toInt() and 0x0F)
         val code = ((hash[offset].toInt() and 0x7F) shl 24) or
                    ((hash[offset + 1].toInt() and 0xFF) shl 16) or
@@ -159,17 +172,15 @@ object SpotifyClient {
     private val settings get() = SettingsManager.settings
 
     var accessToken: String?
-        get() = settings.getStringOrNull("spotify_access_token")
+        get() = SettingsManager.getSecureStringOrNull("spotify_access_token")
         set(value) {
-            if (value != null) settings.putString("spotify_access_token", value)
-            else settings.remove("spotify_access_token")
+            SettingsManager.putSecureString("spotify_access_token", value)
         }
 
     var spDcCookie: String?
-        get() = settings.getStringOrNull("spotify_sp_dc")
+        get() = SettingsManager.getSecureStringOrNull("spotify_sp_dc")
         set(value) {
-            if (value != null) settings.putString("spotify_sp_dc", value)
-            else settings.remove("spotify_sp_dc")
+            SettingsManager.putSecureString("spotify_sp_dc", value)
         }
 
     var tokenExpiryMs: Long

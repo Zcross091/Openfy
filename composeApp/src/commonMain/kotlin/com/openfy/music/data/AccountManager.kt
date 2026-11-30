@@ -4,6 +4,7 @@ import com.openfy.music.data.model.AccountProvider
 import com.openfy.music.data.model.ActiveAccount
 import com.openfy.music.data.model.Playlist
 import com.openfy.music.data.model.Track
+import com.openfy.music.data.remote.RemoteConfigManager
 import com.openfy.music.data.remote.SpotifyClient
 import com.openfy.music.data.remote.YouTubeAudioResolver
 import com.openfy.music.data.service.SpotifyLibraryService
@@ -30,14 +31,14 @@ object AccountManager {
     private val _youtubeEmail = MutableStateFlow(settings.getStringOrNull("youtube_email"))
     val youtubeEmail = _youtubeEmail.asStateFlow()
 
-    private val _youtubeCookie = MutableStateFlow(settings.getStringOrNull("youtube_cookie"))
+    private val _youtubeCookie = MutableStateFlow(SettingsManager.getSecureStringOrNull("youtube_cookie"))
     val youtubeCookie: String?
         get() = _youtubeCookie.value
 
     private val _spotifyEmail = MutableStateFlow(settings.getStringOrNull("spotify_email"))
     val spotifyEmail = _spotifyEmail.asStateFlow()
 
-    private val _spotifyCookie = MutableStateFlow(settings.getStringOrNull("spotify_cookie"))
+    private val _spotifyCookie = MutableStateFlow(SettingsManager.getSecureStringOrNull("spotify_cookie"))
     val spotifyCookie: String?
         get() = _spotifyCookie.value
 
@@ -71,8 +72,11 @@ object AccountManager {
     }
 
     init {
+        scope.launch {
+            RemoteConfigManager.refresh()
+        }
         // If stored Spotify cookie exists, ensure token is refreshed
-        val savedSpDc = settings.getStringOrNull("spotify_sp_dc") ?: _spotifyCookie.value
+        val savedSpDc = SettingsManager.getSecureStringOrNull("spotify_sp_dc") ?: _spotifyCookie.value
         if (!savedSpDc.isNullOrEmpty()) {
             scope.launch {
                 SpotifyClient.exchangeCookieForAccessToken(savedSpDc)
@@ -168,7 +172,7 @@ object AccountManager {
         val resolvedEmail = email ?: "Google Account"
         _youtubeCookie.value = cookies
         _youtubeEmail.value = resolvedEmail
-        settings.putString("youtube_cookie", cookies)
+        SettingsManager.putSecureString("youtube_cookie", cookies)
         settings.putString("youtube_email", resolvedEmail)
         switchAccount(AccountProvider.YOUTUBE)
     }
@@ -196,7 +200,7 @@ object AccountManager {
         val resolvedEmail = email ?: "Spotify User"
         _spotifyCookie.value = cookies
         _spotifyEmail.value = resolvedEmail
-        settings.putString("spotify_cookie", cookies)
+        SettingsManager.putSecureString("spotify_cookie", cookies)
         settings.putString("spotify_email", resolvedEmail)
 
         val spDc = cookies.split(";").map { it.trim() }.firstNotNullOfOrNull { kv ->

@@ -19,7 +19,9 @@ import kotlinx.coroutines.withContext
 object HeadlessCipherSolver {
     private var cachedBaseJsUrl: String? = null
     private var cachedBaseJs: String? = null
-    private var cachedSignatureTimestamp: Int = 20768 // Fallback STS
+    private var scrapedSignatureTimestamp: Int = 0
+    private val fallbackSts: Int
+        get() = RemoteConfigManager.current.value.fallbackSignatureTimestamp
     private val cipherCache = mutableMapOf<String, String>()
 
     enum class OpType { REVERSE, SWAP, SPLICE }
@@ -32,8 +34,8 @@ object HeadlessCipherSolver {
      * Mandatory for unthrottled WEB_REMIX streaming.
      */
     suspend fun getOrFetchSignatureTimestamp(): Int = withContext(Dispatchers.IO) {
-        if (cachedSignatureTimestamp > 0 && cachedSignatureTimestamp != 20768) {
-            return@withContext cachedSignatureTimestamp
+        if (scrapedSignatureTimestamp > 0) {
+            return@withContext scrapedSignatureTimestamp
         }
         val baseJsUrl = findOrFetchBaseJsUrl()
         if (baseJsUrl != null) {
@@ -43,16 +45,16 @@ object HeadlessCipherSolver {
                     val stsRegex = Regex("""signatureTimestamp[:=](\d+)""")
                     val match = stsRegex.find(js)
                     if (match != null) {
-                        val sts = match.groupValues[1].toIntOrNull() ?: 20768
-                        cachedSignatureTimestamp = sts
+                        val sts = match.groupValues[1].toIntOrNull() ?: fallbackSts
+                        scrapedSignatureTimestamp = sts
                         return@withContext sts
                     }
                 }
             } catch (e: Exception) {
-                // Ignore and use fallback
+                println("[HeadlessCipherSolver] STS scrape failed, using fallback: ${e.message}")
             }
         }
-        cachedSignatureTimestamp
+        fallbackSts
     }
 
     /**

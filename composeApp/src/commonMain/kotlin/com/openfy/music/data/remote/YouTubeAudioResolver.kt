@@ -138,7 +138,19 @@ object YouTubeAudioResolver {
         )
     )
 
-    fun getClientConfig(clientKey: String): ClientConfig? = clientConfigs[clientKey]
+    private fun webRemixVersion(): String =
+        RemoteConfigManager.current.value.ytClientVersion("WEB_REMIX", "1.20241110.01.00")
+
+    fun getClientConfig(clientKey: String): ClientConfig? {
+        val base = clientConfigs[clientKey] ?: return null
+        val remoteVer = RemoteConfigManager.current.value.youtubeClientVersions[clientKey]
+            ?.takeIf { it.isNotBlank() }
+        return if (remoteVer != null && remoteVer != base.clientVersion) {
+            base.copy(clientVersion = remoteVer)
+        } else {
+            base
+        }
+    }
 
     /**
      * Scrape fresh session visitorData from YouTube Music service worker data endpoint.
@@ -172,53 +184,56 @@ object YouTubeAudioResolver {
                 }
             }
         } catch (e: Exception) {
-            // Ignore
+            println("[YouTubeAudioResolver] visitorData fetch failed: ${e.message}")
         }
 
-        return@withContext cachedVisitorData ?: "CgtsODE2NnBuLXc1QSiI1OfXBjIKCgJJThIEGgAgJ2KrAg=="
+        return@withContext cachedVisitorData ?: RemoteConfigManager.current.value.fallbackVisitorData
     }
 
     suspend fun searchTracks(query: String, limit: Int = 20): List<Track> = withContext(Dispatchers.IO) {
         val tracks = mutableListOf<Track>()
 
-        // 1. Hybrid Search Tier 1: Query Oracle Cloud backend server cache (<20ms response time)
-        try {
-            val backendUrl = "http://140.245.226.77/api/search?q=${query.encodeURLParameter()}"
-            val resp = NetworkClient.client.get(backendUrl) {
-                header("User-Agent", "Openfy-Multiplatform/1.0")
-            }
-            val body = resp.bodyAsText()
-            val json = NetworkClient.json.parseToJsonElement(body).jsonObject
-            val trackArray = json["tracks"]?.jsonArray
-            if (trackArray != null && trackArray.isNotEmpty()) {
-                for (item in trackArray) {
-                    val obj = item.jsonObject
-                    val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: continue
-                    val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: "Unknown"
-                    val artist = obj["artist"]?.jsonPrimitive?.contentOrNull ?: "Unknown Artist"
-                    val cover = ArtworkUtils.getHighResArtworkUrl(obj["coverUrl"]?.jsonPrimitive?.contentOrNull)
-                    val duration = obj["durationSeconds"]?.jsonPrimitive?.intOrNull ?: 0
+        // 1. Optional Remote-Configured Backend Cache (disabled by default to avoid cleartext IP failures)
+        val backendBase = RemoteConfigManager.current.value.searchBackendUrl.trimEnd('/')
+        if (backendBase.isNotEmpty()) {
+            try {
+                val backendUrl = "$backendBase/api/search?q=${query.encodeURLParameter()}"
+                val resp = NetworkClient.client.get(backendUrl) {
+                    header("User-Agent", "Openfy-Multiplatform/1.0")
+                }
+                val body = resp.bodyAsText()
+                val json = NetworkClient.json.parseToJsonElement(body).jsonObject
+                val trackArray = json["tracks"]?.jsonArray
+                if (trackArray != null && trackArray.isNotEmpty()) {
+                    for (item in trackArray) {
+                        val obj = item.jsonObject
+                        val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: continue
+                        val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: "Unknown"
+                        val artist = obj["artist"]?.jsonPrimitive?.contentOrNull ?: "Unknown Artist"
+                        val cover = ArtworkUtils.getHighResArtworkUrl(obj["coverUrl"]?.jsonPrimitive?.contentOrNull)
+                        val duration = obj["durationSeconds"]?.jsonPrimitive?.intOrNull ?: 0
 
-                    tracks.add(
-                        Track(
-                            id = id,
-                            title = title,
-                            artists = listOf(Artist(null, artist)),
-                            album = Album(name = title, coverUrl = cover),
-                            durationSeconds = duration,
-                            coverUrl = cover,
-                            source = "youtube",
-                            youtubeId = id
+                        tracks.add(
+                            Track(
+                                id = id,
+                                title = title,
+                                artists = listOf(Artist(null, artist)),
+                                album = Album(name = title, coverUrl = cover),
+                                durationSeconds = duration,
+                                coverUrl = cover,
+                                source = "youtube",
+                                youtubeId = id
+                            )
                         )
-                    )
-                    if (tracks.size >= limit) break
+                        if (tracks.size >= limit) break
+                    }
+                    if (tracks.isNotEmpty()) {
+                        return@withContext tracks
+                    }
                 }
-                if (tracks.isNotEmpty()) {
-                    return@withContext tracks
-                }
+            } catch (e: Exception) {
+                println("[YouTubeAudioResolver] Search backend unreachable, using InnerTube: ${e.message}")
             }
-        } catch (e: Exception) {
-            // Backend offline or timeout: fall back to on-device InnerTube
         }
 
         // 2. Hybrid Search Tier 2: Local On-Device InnerTube Scraper Fallback
@@ -229,7 +244,7 @@ object YouTubeAudioResolver {
                 putJsonObject("context") {
                     putJsonObject("client") {
                         put("clientName", "WEB_REMIX")
-                        put("clientVersion", "1.20241110.01.00")
+                        put("clientVersion", webRemixVersion())
                         put("hl", "en")
                         put("gl", "US")
                         if (!visitorData.isNullOrEmpty()) {
@@ -1002,7 +1017,7 @@ object YouTubeAudioResolver {
             putJsonObject("context") {
                 putJsonObject("client") {
                     put("clientName", "WEB_REMIX")
-                    put("clientVersion", "1.20241110.01.00")
+                    put("clientVersion", webRemixVersion())
                     put("hl", "en")
                     put("gl", "US")
                     if (!visitorData.isNullOrEmpty()) {
@@ -1085,7 +1100,7 @@ object YouTubeAudioResolver {
             putJsonObject("context") {
                 putJsonObject("client") {
                     put("clientName", "WEB_REMIX")
-                    put("clientVersion", "1.20241110.01.00")
+                    put("clientVersion", webRemixVersion())
                     put("hl", "en")
                     put("gl", "US")
                     if (!visitorData.isNullOrEmpty()) {
@@ -1138,7 +1153,7 @@ object YouTubeAudioResolver {
             putJsonObject("context") {
                 putJsonObject("client") {
                     put("clientName", "WEB_REMIX")
-                    put("clientVersion", "1.20241110.01.00")
+                    put("clientVersion", webRemixVersion())
                     put("hl", "en")
                     put("gl", "US")
                     if (!visitorData.isNullOrEmpty()) {
@@ -1191,7 +1206,7 @@ object YouTubeAudioResolver {
             putJsonObject("context") {
                 putJsonObject("client") {
                     put("clientName", "WEB_REMIX")
-                    put("clientVersion", "1.20241110.01.00")
+                    put("clientVersion", webRemixVersion())
                     put("hl", "en")
                     put("gl", "US")
                     if (!visitorData.isNullOrEmpty()) {
@@ -1239,7 +1254,7 @@ object YouTubeAudioResolver {
             putJsonObject("context") {
                 putJsonObject("client") {
                     put("clientName", "WEB_REMIX")
-                    put("clientVersion", "1.20241110.01.00")
+                    put("clientVersion", webRemixVersion())
                     put("hl", "en")
                     put("gl", "US")
                     if (!visitorData.isNullOrEmpty()) {
@@ -1292,7 +1307,7 @@ object YouTubeAudioResolver {
             putJsonObject("context") {
                 putJsonObject("client") {
                     put("clientName", "WEB_REMIX")
-                    put("clientVersion", "1.20241110.01.00")
+                    put("clientVersion", webRemixVersion())
                     put("hl", "en")
                     put("gl", "US")
                     if (!visitorData.isNullOrEmpty()) {
@@ -1341,7 +1356,7 @@ object YouTubeAudioResolver {
             putJsonObject("context") {
                 putJsonObject("client") {
                     put("clientName", "WEB_REMIX")
-                    put("clientVersion", "1.20241110.01.00")
+                    put("clientVersion", webRemixVersion())
                     put("hl", "en")
                     put("gl", "US")
                     if (!visitorData.isNullOrEmpty()) {

@@ -1,0 +1,19 @@
+{
+  "configVersion": 1,
+  "spotifyTotpSecret": ",7/*F(\"rLJ2oxaKL^f+E1xvP@N",
+  "spotifyTotpVersion": 61,
+  "fallbackVisitorData": "CgtsODE2NnBuLXc1QSiI1OfXBjIKCgJJThIEGgAgJ2KrAg==",
+  "fallbackSignatureTimestamp": 20768,
+  "searchBackendUrl": "",
+  "saavnDesKey": "38346591",
+  "youtubeClientVersions": {
+    "ANDROID_VR": "1.65.10",
+    "ANDROID_MUSIC": "7.27.52",
+    "IOS": "20.10.1",
+    "WEB_REMIX": "1.20241110.01.00",
+    "TVHTML5": "7.20230405.08.01",
+    "VISIONOS": "0.1",
+    "TVHTML5_SIMPLY": "1.0",
+    "IOS_MUSIC": "7.01.05"
+  }
+}

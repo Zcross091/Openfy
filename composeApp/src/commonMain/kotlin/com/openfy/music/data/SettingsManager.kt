@@ -2,6 +2,7 @@ package com.openfy.music.data
 
 import com.openfy.music.data.model.Track
 import com.openfy.music.data.remote.NetworkClient
+import com.openfy.music.util.CookieCrypto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.builtins.ListSerializer
@@ -172,6 +173,28 @@ object SettingsManager {
         } catch (e: Exception) {
         }
         _enableLocalMusic.value = enable
+    }
+
+    /** Stores sensitive values (session cookies, bearer tokens) encrypted at rest via CookieCrypto. */
+    fun putSecureString(key: String, value: String?) {
+        if (value.isNullOrEmpty()) {
+            settings.remove(key)
+        } else {
+            settings.putString(key, CookieCrypto.encrypt(value))
+        }
+    }
+
+    /** Reads encrypted secrets and automatically migrates any legacy plaintext entries on first read. */
+    fun getSecureStringOrNull(key: String): String? {
+        val raw = settings.getStringOrNull(key) ?: return null
+        if (raw.startsWith("ENC:")) {
+            return CookieCrypto.decrypt(raw)
+        }
+        // Migrate legacy plaintext cookie transparently
+        try {
+            settings.putString(key, CookieCrypto.encrypt(raw))
+        } catch (_: Exception) {}
+        return raw
     }
 
     fun savePlaybackSession(
