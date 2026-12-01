@@ -121,8 +121,8 @@ android {
         applicationId = "com.openfy.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.3.5"
+        versionCode = 10
+        versionName = "1.3.6"
     }
 
     packaging {
@@ -155,7 +155,7 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Exe
             )
             packageName = "Openfy"
-            packageVersion = "1.3.5"
+            packageVersion = "1.3.6"
             description = "Openfy - Spotify Desktop Client"
             copyright = "© 2026 Openfy"
             vendor = "Openfy"
