@@ -1,11 +1,15 @@
 package com.openfy.music.player
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import com.openfy.music.OpenfyApplication
 import com.openfy.music.data.StreamingClient
 import com.openfy.music.data.model.Track
@@ -24,6 +28,8 @@ import kotlinx.coroutines.launch
 
 object PlaybackManager {
     private var exoPlayer: ExoPlayer? = null
+    private var mediaController: MediaController? = null
+    private var isConnectingService = false
     private var pendingMediaItem: MediaItem? = null
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var progressJob: Job? = null
@@ -113,18 +119,51 @@ object PlaybackManager {
         }
     }
 
+    fun connectService(context: Context = OpenfyApplication.instance) {
+        if (mediaController != null || isConnectingService) return
+        isConnectingService = true
+        try {
+            val appCtx = context.applicationContext
+            val sessionToken = SessionToken(appCtx, ComponentName(appCtx, MusicService::class.java))
+            val controllerFuture = MediaController.Builder(appCtx, sessionToken).buildAsync()
+            controllerFuture.addListener(
+                {
+                    isConnectingService = false
+                    try {
+                        mediaController = controllerFuture.get()
+                    } catch (_: Exception) {}
+                },
+                ContextCompat.getMainExecutor(appCtx)
+            )
+        } catch (_: Exception) {
+            isConnectingService = false
+        }
+    }
+
     private fun ensureServiceRunning() {
         val context = OpenfyApplication.instance
+        connectService(context)
         val intent = Intent(context, MusicService::class.java)
-        context.startService(intent)
+        try {
+            context.startService(intent)
+        } catch (_: Exception) {
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (_: Exception) {}
+        }
     }
 
     private fun applyMediaItem(track: Track, streamUrl: String, resumePositionMs: Long = 0L) {
         val highResCover = ArtworkUtils.getHighResArtworkUrl(track.coverUrl)
         val metadata = MediaMetadata.Builder()
             .setTitle(track.title)
+            .setDisplayTitle(track.title)
             .setArtist(track.artistNames)
+            .setSubtitle(track.artistNames)
             .setAlbumTitle(track.album?.name ?: "Openfy")
+            .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+            .setIsBrowsable(false)
+            .setIsPlayable(true)
             .apply {
                 if (highResCover != null) {
                     try {
