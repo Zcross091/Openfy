@@ -1,6 +1,9 @@
-### 🎵 Openfy v1.3.6 - Dual-Account Sync, Encrypted Credentials & OTA Remote Config
+### 🎵 Openfy v1.3.7 - Android Lock Screen & Notification Media Controls + Dual-Account Sync
 
-**Openfy v1.3.6** introduces full **Dual-Account Sync** across Spotify and YouTube Music, encrypted session storage, over-the-air remote configuration, and a KMP unit test suite across Windows, macOS, Android, and iOS.
+**Openfy v1.3.7** fixes Android notification & lock-screen playback visibility and transport controls, alongside **Dual-Account Sync** across Spotify and YouTube Music.
+
+#### Fixed in v1.3.7
+* **Notification & Lock Screen Controls**: Added runtime `POST_NOTIFICATIONS` permission request on Android 13+, bound `MediaController` to `MusicService`, configured `DefaultMediaNotificationProvider` + `sessionActivity` PendingIntent, and wrapped `ExoPlayer` in `ForwardingPlayer` so **Previous (`⏮`), Play/Pause (`▶/⏸`), Next (`⏭`), and Seekbar** appear and work on notifications and lock screen.
 
 ---
 
