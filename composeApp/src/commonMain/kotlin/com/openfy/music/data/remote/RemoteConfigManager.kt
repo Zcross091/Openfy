@@ -72,7 +72,7 @@ object RemoteConfigManager {
         }
     }
 
-    suspend fun refresh(force: Boolean = false): RemoteConfig = withContext(Dispatchers.IO) {
+    suspend fun refresh(force: Boolean = false): RemoteConfig = withContext(Dispatchers.Default) {
         val now = getTimeMillis()
         val lastFetched = try {
             settings.getLong(KEY_FETCHED_MS, 0L)

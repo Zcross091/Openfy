@@ -155,7 +155,7 @@ object YouTubeAudioResolver {
     /**
      * Scrape fresh session visitorData from YouTube Music service worker data endpoint.
      */
-    suspend fun getOrFetchVisitorData(forceRefresh: Boolean = false): String? = withContext(Dispatchers.IO) {
+    suspend fun getOrFetchVisitorData(forceRefresh: Boolean = false): String? = withContext(Dispatchers.Default) {
         val now = getTimeMillis()
         if (!forceRefresh && cachedVisitorData != null && now < visitorDataExpiryMs) {
             return@withContext cachedVisitorData
@@ -190,7 +190,7 @@ object YouTubeAudioResolver {
         return@withContext cachedVisitorData ?: RemoteConfigManager.current.value.fallbackVisitorData
     }
 
-    suspend fun searchTracks(query: String, limit: Int = 20): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun searchTracks(query: String, limit: Int = 20): List<Track> = withContext(Dispatchers.Default) {
         val tracks = mutableListOf<Track>()
 
         // 1. Optional Remote-Configured Backend Cache (disabled by default to avoid cleartext IP failures)
@@ -340,7 +340,7 @@ object YouTubeAudioResolver {
         track: Track,
         preferredClient: StreamingClient = SettingsManager.streamingClient.value,
         failedClients: Set<StreamingClient> = emptySet()
-    ): ResolvedStream? = withContext(Dispatchers.IO) {
+    ): ResolvedStream? = withContext(Dispatchers.Default) {
         val cacheKey = track.youtubeId ?: track.id
         if (failedClients.isEmpty()) {
             streamCache[cacheKey]?.let { cachedUrl ->
@@ -423,7 +423,7 @@ object YouTubeAudioResolver {
         title: String,
         artist: String,
         quality: AudioQuality = AudioQuality.AUTO
-    ): String? = withContext(Dispatchers.IO) {
+    ): String? = withContext(Dispatchers.Default) {
         try {
             val cleanTitle = title.replace(Regex("\\(.*\\)|\\[.*\\]|feat\\..*|ft\\..*", RegexOption.IGNORE_CASE), "").trim()
             val cleanArtist = artist.split(",", ";", "&", "feat.", "ft.").firstOrNull()?.trim() ?: artist
@@ -485,7 +485,7 @@ object YouTubeAudioResolver {
     private suspend fun fetchAndroidMusicStreamUrl(
         videoId: String,
         quality: AudioQuality
-    ): String? = withContext(Dispatchers.IO) {
+    ): String? = withContext(Dispatchers.Default) {
         try {
             val cfg = getClientConfig("ANDROID_MUSIC") ?: return@withContext null
             val playerUrl = "https://music.youtube.com/youtubei/v1/player?prettyPrint=false"
@@ -542,7 +542,7 @@ object YouTubeAudioResolver {
     private suspend fun fetchIosStreamUrl(
         videoId: String,
         quality: AudioQuality
-    ): String? = withContext(Dispatchers.IO) {
+    ): String? = withContext(Dispatchers.Default) {
         try {
             val cfg = getClientConfig("IOS") ?: return@withContext null
             val playerUrl = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
@@ -591,7 +591,7 @@ object YouTubeAudioResolver {
     private suspend fun fetchAndroidVrStreamUrl(
         videoId: String,
         quality: AudioQuality
-    ): String? = withContext(Dispatchers.IO) {
+    ): String? = withContext(Dispatchers.Default) {
         try {
             val cfg = getClientConfig("ANDROID_VR") ?: return@withContext null
             val playerUrl = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
@@ -640,7 +640,7 @@ object YouTubeAudioResolver {
     private suspend fun fetchVisionOsStreamUrl(
         videoId: String,
         quality: AudioQuality
-    ): String? = withContext(Dispatchers.IO) {
+    ): String? = withContext(Dispatchers.Default) {
         try {
             val cfg = getClientConfig("VISIONOS") ?: return@withContext null
             val playerUrl = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
@@ -688,7 +688,7 @@ object YouTubeAudioResolver {
     private suspend fun fetchTvHtml5StreamUrl(
         videoId: String,
         quality: AudioQuality
-    ): String? = withContext(Dispatchers.IO) {
+    ): String? = withContext(Dispatchers.Default) {
         try {
             val cfg = getClientConfig("TVHTML5") ?: return@withContext null
             val playerUrl = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
@@ -733,7 +733,7 @@ object YouTubeAudioResolver {
     private suspend fun fetchPipedStreamUrl(
         videoId: String,
         quality: AudioQuality
-    ): String? = withContext(Dispatchers.IO) {
+    ): String? = withContext(Dispatchers.Default) {
         val pipedInstances = listOf(
             "https://pipedapi.kavin.rocks",
             "https://api.piped.private.coffee",
@@ -792,7 +792,7 @@ object YouTubeAudioResolver {
         videoId: String,
         visitorData: String?,
         quality: AudioQuality
-    ): String? = withContext(Dispatchers.IO) {
+    ): String? = withContext(Dispatchers.Default) {
         try {
             val playerUrl = "https://music.youtube.com/youtubei/v1/player?prettyPrint=false"
             val sts = HeadlessCipherSolver.getOrFetchSignatureTimestamp()
@@ -858,7 +858,7 @@ object YouTubeAudioResolver {
         videoId: String,
         visitorData: String?,
         quality: AudioQuality
-    ): String? = withContext(Dispatchers.IO) {
+    ): String? = withContext(Dispatchers.Default) {
         try {
             val cfg = getClientConfig("VISIONOS") ?: return@withContext null
             val playerUrl = "https://music.youtube.com/youtubei/v1/player?prettyPrint=false"
@@ -927,7 +927,7 @@ object YouTubeAudioResolver {
         videoId: String,
         visitorData: String?,
         quality: AudioQuality
-    ): String? = withContext(Dispatchers.IO) {
+    ): String? = withContext(Dispatchers.Default) {
         try {
             val cfg = getClientConfig("TVHTML5_SIMPLY") ?: return@withContext null
             val playerUrl = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
@@ -1035,7 +1035,7 @@ object YouTubeAudioResolver {
         return directMatchUrl ?: aac140Url ?: fallbackMatchUrl ?: genericUrl
     }
 
-    suspend fun rateSong(videoId: String, isLiked: Boolean): Boolean = withContext(Dispatchers.IO) {
+    suspend fun rateSong(videoId: String, isLiked: Boolean): Boolean = withContext(Dispatchers.Default) {
         val cookie = AccountManager.youtubeCookie ?: return@withContext false
         val authHeader = AccountManager.getSapisidHash() ?: return@withContext false
         val visitorData = getOrFetchVisitorData()
@@ -1082,7 +1082,7 @@ object YouTubeAudioResolver {
         }
     }
 
-    suspend fun resolveOrSearchVideoId(track: Track): String? = withContext(Dispatchers.IO) {
+    suspend fun resolveOrSearchVideoId(track: Track): String? = withContext(Dispatchers.Default) {
         TrackIdMapper.resolveCachedYoutubeId(track)?.let { return@withContext it }
 
         val cleanTitle = TrackIdMapper.normalizeTitle(track.title)
@@ -1117,7 +1117,7 @@ object YouTubeAudioResolver {
         null
     }
 
-    suspend fun getLikedVideos(): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun getLikedVideos(): List<Track> = withContext(Dispatchers.Default) {
         val cookie = AccountManager.youtubeCookie
         val authHeader = AccountManager.getSapisidHash()
         if (cookie.isNullOrEmpty() || authHeader.isNullOrEmpty()) {
@@ -1170,7 +1170,7 @@ object YouTubeAudioResolver {
         emptyList()
     }
 
-    suspend fun getUserPlaylists(): List<Playlist> = withContext(Dispatchers.IO) {
+    suspend fun getUserPlaylists(): List<Playlist> = withContext(Dispatchers.Default) {
         val cookie = AccountManager.youtubeCookie
         val authHeader = AccountManager.getSapisidHash()
         if (cookie.isNullOrEmpty() || authHeader.isNullOrEmpty()) {
@@ -1222,7 +1222,7 @@ object YouTubeAudioResolver {
         emptyList()
     }
 
-    suspend fun getPlaylistTracks(playlistId: String, limit: Int = 100): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun getPlaylistTracks(playlistId: String, limit: Int = 100): List<Track> = withContext(Dispatchers.Default) {
         val cookie = AccountManager.youtubeCookie
         val authHeader = AccountManager.getSapisidHash()
         val visitorData = getOrFetchVisitorData()
@@ -1270,7 +1270,7 @@ object YouTubeAudioResolver {
         emptyList()
     }
 
-    suspend fun addTrackToYtmPlaylist(playlistId: String, videoId: String): YtmEditResult = withContext(Dispatchers.IO) {
+    suspend fun addTrackToYtmPlaylist(playlistId: String, videoId: String): YtmEditResult = withContext(Dispatchers.Default) {
         val cookie = AccountManager.youtubeCookie
         val authHeader = AccountManager.getSapisidHash()
         if (cookie.isNullOrEmpty() || authHeader.isNullOrEmpty()) {
@@ -1326,7 +1326,7 @@ object YouTubeAudioResolver {
         playlistId: String,
         videoId: String,
         setVideoId: String? = null
-    ): Boolean = withContext(Dispatchers.IO) {
+    ): Boolean = withContext(Dispatchers.Default) {
         val cookie = AccountManager.youtubeCookie ?: return@withContext false
         val authHeader = AccountManager.getSapisidHash() ?: return@withContext false
         val cleanPlaylistId = playlistId.removePrefix("VL")
@@ -1376,7 +1376,7 @@ object YouTubeAudioResolver {
         }
     }
 
-    suspend fun createYtmPlaylist(name: String, description: String = ""): Playlist? = withContext(Dispatchers.IO) {
+    suspend fun createYtmPlaylist(name: String, description: String = ""): Playlist? = withContext(Dispatchers.Default) {
         val cookie = AccountManager.youtubeCookie ?: return@withContext null
         val authHeader = AccountManager.getSapisidHash() ?: return@withContext null
         val visitorData = getOrFetchVisitorData()
@@ -1626,7 +1626,7 @@ object YouTubeAudioResolver {
         )
     }
 
-    suspend fun getTrendingTracks(limit: Int = 20): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun getTrendingTracks(limit: Int = 20): List<Track> = withContext(Dispatchers.Default) {
         try {
             val hits = searchTracks("Top Global Hits 2026", limit)
             if (hits.isNotEmpty()) {

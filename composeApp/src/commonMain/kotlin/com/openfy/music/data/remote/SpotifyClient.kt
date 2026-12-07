@@ -65,7 +65,7 @@ object SpotifyClient {
      * Exchanges a persistent Spotify web session cookie (sp_dc) for an official Web Player Bearer Access Token.
      * Uses reason=transport with server-synced TOTP and rotating nuance secret. Two-attempt retry on failure.
      */
-    suspend fun exchangeCookieForAccessToken(spDc: String): Boolean = withContext(Dispatchers.IO) {
+    suspend fun exchangeCookieForAccessToken(spDc: String): Boolean = withContext(Dispatchers.Default) {
         val cleanCookie = spDc.trim().removePrefix("sp_dc=").trim('"', '\'', ';')
         if (cleanCookie.isEmpty()) return@withContext false
 
@@ -101,7 +101,7 @@ object SpotifyClient {
         }
     }
 
-    suspend fun fetchAnonymousAccessToken(): String? = withContext(Dispatchers.IO) {
+    suspend fun fetchAnonymousAccessToken(): String? = withContext(Dispatchers.Default) {
         val now = PlatformTime.currentTimeMillis()
         if (!anonymousAccessToken.isNullOrEmpty() && now < (anonymousTokenExpiryMs - 60_000L)) {
             return@withContext anonymousAccessToken
@@ -127,7 +127,7 @@ object SpotifyClient {
     }
 
     /** Returns a valid user-authenticated token; never promotes an anonymous token to [accessToken]. */
-    suspend fun ensureFreshToken(): String? = withContext(Dispatchers.IO) {
+    suspend fun ensureFreshToken(): String? = withContext(Dispatchers.Default) {
         val now = PlatformTime.currentTimeMillis()
         if (!accessToken.isNullOrEmpty() && now < (tokenExpiryMs - 60_000L)) {
             return@withContext accessToken
@@ -165,7 +165,7 @@ object SpotifyClient {
         reason: String,
         spDc: String?,
         forceRefreshNuance: Boolean
-    ): TokenResult = withContext(Dispatchers.IO) {
+    ): TokenResult = withContext(Dispatchers.Default) {
         val nuance = SpotifyNuanceManager.getNuance(forceRefresh = forceRefreshNuance)
         val serverTimeSeconds = SpotifyServerTime.getServerTimeSeconds()
         val totp = SpotifyTotp.generateTotp(nuance.secret, serverTimeSeconds)
@@ -295,7 +295,7 @@ object SpotifyClient {
         }
     }
 
-    suspend fun fetchProfile(): UserProfile? = withContext(Dispatchers.IO) {
+    suspend fun fetchProfile(): UserProfile? = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext null
         try {
             val resp = NetworkClient.client.get("https://api.spotify.com/v1/me") {
@@ -322,7 +322,7 @@ object SpotifyClient {
         null
     }
 
-    suspend fun getLikedTracks(limit: Int = 50, offset: Int = 0): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun getLikedTracks(limit: Int = 50, offset: Int = 0): List<Track> = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext emptyList()
         try {
             val resp = NetworkClient.client.get("https://api.spotify.com/v1/me/tracks?limit=$limit&offset=$offset") {
@@ -345,7 +345,7 @@ object SpotifyClient {
 
     suspend fun getAllLikedTracksProgressive(
         onBatchLoaded: (List<Track>) -> Unit
-    ) = withContext(Dispatchers.IO) {
+    ) = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext
         val allTracks = mutableListOf<Track>()
         var offset = 0
@@ -377,7 +377,7 @@ object SpotifyClient {
         }
     }
 
-    suspend fun getUserPlaylists(limit: Int = 50, offset: Int = 0): List<Playlist> = withContext(Dispatchers.IO) {
+    suspend fun getUserPlaylists(limit: Int = 50, offset: Int = 0): List<Playlist> = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext emptyList()
         try {
             val resp = NetworkClient.client.get("https://api.spotify.com/v1/me/playlists?limit=$limit&offset=$offset") {
@@ -400,7 +400,7 @@ object SpotifyClient {
 
     suspend fun getAllUserPlaylistsProgressive(
         onBatchLoaded: (List<Playlist>) -> Unit
-    ) = withContext(Dispatchers.IO) {
+    ) = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext
         val allPlaylists = mutableListOf<Playlist>()
         var offset = 0
@@ -432,7 +432,7 @@ object SpotifyClient {
         }
     }
 
-    suspend fun getFollowedArtists(limit: Int = 50): List<Artist> = withContext(Dispatchers.IO) {
+    suspend fun getFollowedArtists(limit: Int = 50): List<Artist> = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext emptyList()
         val artists = mutableListOf<Artist>()
         try {
@@ -458,7 +458,7 @@ object SpotifyClient {
         artists
     }
 
-    suspend fun getSavedAlbums(limit: Int = 50, offset: Int = 0): List<Album> = withContext(Dispatchers.IO) {
+    suspend fun getSavedAlbums(limit: Int = 50, offset: Int = 0): List<Album> = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext emptyList()
         val albums = mutableListOf<Album>()
         try {
@@ -486,7 +486,7 @@ object SpotifyClient {
         albums
     }
 
-    suspend fun getRecentlyPlayed(limit: Int = 20): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun getRecentlyPlayed(limit: Int = 20): List<Track> = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext emptyList()
         try {
             val resp = NetworkClient.client.get("https://api.spotify.com/v1/me/player/recently-played?limit=$limit") {
@@ -502,7 +502,7 @@ object SpotifyClient {
         emptyList()
     }
 
-    suspend fun searchSpotifyTracks(query: String, limit: Int = 20): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun searchSpotifyTracks(query: String, limit: Int = 20): List<Track> = withContext(Dispatchers.Default) {
         val token = ensurePublicToken() ?: return@withContext emptyList()
         try {
             val resp = NetworkClient.client.get("https://api.spotify.com/v1/search?q=${query.encodeURLParameter()}&type=track&limit=$limit") {
@@ -519,7 +519,7 @@ object SpotifyClient {
         emptyList()
     }
 
-    suspend fun getPlaylistTracks(playlistId: String, limit: Int = 50): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun getPlaylistTracks(playlistId: String, limit: Int = 50): List<Track> = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext emptyList()
         try {
             val resp = NetworkClient.client.get("https://api.spotify.com/v1/playlists/$playlistId/tracks?limit=$limit") {
@@ -535,7 +535,7 @@ object SpotifyClient {
         emptyList()
     }
 
-    suspend fun resolveOrSearchTrackId(track: Track): String? = withContext(Dispatchers.IO) {
+    suspend fun resolveOrSearchTrackId(track: Track): String? = withContext(Dispatchers.Default) {
         TrackIdMapper.resolveCachedSpotifyId(track)?.let { return@withContext it }
 
         val cleanTitle = TrackIdMapper.normalizeTitle(track.title)
@@ -565,7 +565,7 @@ object SpotifyClient {
         resolvedId
     }
 
-    suspend fun saveTrack(track: Track): Boolean = withContext(Dispatchers.IO) {
+    suspend fun saveTrack(track: Track): Boolean = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext false
         val spotifyId = resolveOrSearchTrackId(track) ?: return@withContext false
 
@@ -583,7 +583,7 @@ object SpotifyClient {
         false
     }
 
-    suspend fun removeTrack(track: Track): Boolean = withContext(Dispatchers.IO) {
+    suspend fun removeTrack(track: Track): Boolean = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext false
         val spotifyId = resolveOrSearchTrackId(track) ?: return@withContext false
         try {
@@ -598,7 +598,7 @@ object SpotifyClient {
         false
     }
 
-    suspend fun createPlaylist(name: String, description: String = ""): Playlist? = withContext(Dispatchers.IO) {
+    suspend fun createPlaylist(name: String, description: String = ""): Playlist? = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext null
         try {
             val payload = buildJsonObject {
@@ -624,7 +624,7 @@ object SpotifyClient {
         null
     }
 
-    suspend fun addTrackToPlaylist(playlistId: String, track: Track): Boolean = withContext(Dispatchers.IO) {
+    suspend fun addTrackToPlaylist(playlistId: String, track: Track): Boolean = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext false
         val spotifyId = resolveOrSearchTrackId(track) ?: return@withContext false
 
@@ -648,7 +648,7 @@ object SpotifyClient {
         false
     }
 
-    suspend fun removeTrackFromPlaylist(playlistId: String, track: Track): Boolean = withContext(Dispatchers.IO) {
+    suspend fun removeTrackFromPlaylist(playlistId: String, track: Track): Boolean = withContext(Dispatchers.Default) {
         val token = ensureFreshToken() ?: return@withContext false
         val spotifyId = TrackIdMapper.resolveCachedSpotifyId(track) ?: return@withContext false
 

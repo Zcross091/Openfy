@@ -33,7 +33,7 @@ object HeadlessCipherSolver {
      * Retrieves or scrapes the current YouTube player signatureTimestamp (STS).
      * Mandatory for unthrottled WEB_REMIX streaming.
      */
-    suspend fun getOrFetchSignatureTimestamp(): Int = withContext(Dispatchers.IO) {
+    suspend fun getOrFetchSignatureTimestamp(): Int = withContext(Dispatchers.Default) {
         if (scrapedSignatureTimestamp > 0) {
             return@withContext scrapedSignatureTimestamp
         }
@@ -60,7 +60,7 @@ object HeadlessCipherSolver {
     /**
      * Resolves a ciphered YouTube audio URL (either signatureCipher or cipher format).
      */
-    suspend fun resolveCipheredUrl(cipherString: String): String? = withContext(Dispatchers.IO) {
+    suspend fun resolveCipheredUrl(cipherString: String): String? = withContext(Dispatchers.Default) {
         cipherCache[cipherString]?.let { return@withContext it }
 
         val params = parseQueryString(cipherString)
@@ -87,7 +87,7 @@ object HeadlessCipherSolver {
     /**
      * Solves the 'n' parameter transform for a googlevideo stream URL.
      */
-    suspend fun resolveNTransform(streamUrl: String): String = withContext(Dispatchers.IO) {
+    suspend fun resolveNTransform(streamUrl: String): String = withContext(Dispatchers.Default) {
         // Modern WEB_REMIX with STS and VISIONOS format bypasses n-transform throttling.
         streamUrl
     }

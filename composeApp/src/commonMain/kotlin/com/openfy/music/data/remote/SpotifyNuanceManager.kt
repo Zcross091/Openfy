@@ -49,7 +49,7 @@ object SpotifyNuanceManager {
         return@withLock nuance
     }
 
-    private suspend fun tryFetchNuance(): Nuance? = withContext(Dispatchers.IO) {
+    private suspend fun tryFetchNuance(): Nuance? = withContext(Dispatchers.Default) {
         try {
             val url = NUANCE_GIST_URL
             val resp = NetworkClient.client.get(url) {

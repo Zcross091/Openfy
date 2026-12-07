@@ -88,7 +88,7 @@ object SpotifyTokenRefresher {
      *   [TokenResult.Waiting]    — a refresh is in progress or backoff is active
      *   [TokenResult.Failed]     — transient fetch error; will retry after backoff
      */
-    suspend fun renew(staleToken: String): TokenResult = withContext(Dispatchers.IO) {
+    suspend fun renew(staleToken: String): TokenResult = withContext(Dispatchers.Default) {
         // Phase 1: quick decision under the lock. Returns null when we should proceed to fetch.
         val earlyResult: TokenResult? = lock.withLock {
             if (refused) {

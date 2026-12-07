@@ -28,7 +28,7 @@ object SpotifyServerTime {
     private var cachedServerTime: Long = 0L
     private var cachedAtMs: Long = 0L
 
-    suspend fun getServerTimeSeconds(forceRefresh: Boolean = false): Long = withContext(Dispatchers.IO) {
+    suspend fun getServerTimeSeconds(forceRefresh: Boolean = false): Long = withContext(Dispatchers.Default) {
         val now = PlatformTime.currentTimeMillis()
         if (!forceRefresh && cachedAtMs > 0L && (now - cachedAtMs) < CACHE_TTL_MS) {
             return@withContext cachedServerTime

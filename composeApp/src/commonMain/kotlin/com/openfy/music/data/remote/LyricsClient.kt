@@ -30,7 +30,7 @@ object LyricsClient {
         artistName: String,
         durationSeconds: Int = 0,
         videoId: String? = null
-    ): LyricsData = withContext(Dispatchers.IO) {
+    ): LyricsData = withContext(Dispatchers.Default) {
         // 1. Try YouTube Music IOS_MUSIC Timed Lyrics if videoId is known
         if (!videoId.isNullOrEmpty() && videoId.length == 11) {
             val ytLyrics = fetchYouTubeTimedLyrics(videoId, trackTitle, artistName)
@@ -93,7 +93,7 @@ object LyricsClient {
         videoId: String,
         trackTitle: String,
         artistName: String
-    ): LyricsData? = withContext(Dispatchers.IO) {
+    ): LyricsData? = withContext(Dispatchers.Default) {
         try {
             val visitorData = YouTubeAudioResolver.getOrFetchVisitorData()
             val iosMusicVer = RemoteConfigManager.current.value.ytClientVersion("IOS_MUSIC", "7.01.05")

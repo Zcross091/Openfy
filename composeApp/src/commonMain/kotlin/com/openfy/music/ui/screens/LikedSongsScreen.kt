@@ -75,12 +75,12 @@ fun LikedSongsScreen(
             isLoading = false
 
             // 2. Background progressive sync
-            launch(Dispatchers.IO) {
+            launch(Dispatchers.Default) {
                 SpotifyClient.getAllLikedTracksProgressive { updatedTracks ->
                     likedTracks = updatedTracks
                 }
             }
-            launch(Dispatchers.IO) {
+            launch(Dispatchers.Default) {
                 SpotifyClient.getAllUserPlaylistsProgressive { updatedPlaylists ->
                     playlists = updatedPlaylists
                 }

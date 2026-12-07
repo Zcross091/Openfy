@@ -208,7 +208,7 @@ object PlaybackManager : AudioPlayerController {
     private fun playWithFallback(track: Track, resumePositionMs: Long = _currentPositionMs.value) {
         _isLoading.value = true
         syncState()
-        scope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.Default) {
             try {
                 val resolved = YouTubeAudioResolver.resolveStream(
                     track = track,
@@ -284,7 +284,7 @@ object PlaybackManager : AudioPlayerController {
         syncState()
         persistSession(force = true)
 
-        scope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.Default) {
             try {
                 if (track.id.startsWith("LOCAL:")) {
                     nativePlayer?.playStream(track.id.removePrefix("LOCAL:"), track)
