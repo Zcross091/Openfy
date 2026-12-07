@@ -8,6 +8,8 @@ import com.openfy.music.data.model.Playlist
 import com.openfy.music.data.model.Track
 import com.openfy.music.data.model.UserProfile
 import com.openfy.music.util.ArtworkUtils
+import com.openfy.music.util.PlatformTime
+import com.openfy.music.util.PureSha1
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -18,9 +20,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
-import io.ktor.util.date.getTimeMillis
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -34,139 +34,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
-
-object PureSha1 {
-    private fun rotateLeft(n: Int, bits: Int): Int = (n shl bits) or (n ushr (32 - bits))
-
-    fun sha1(bytes: ByteArray): ByteArray {
-        var h0 = 0x67452301
-        var h1 = -0x10325477
-        var h2 = -0x67452302
-        var h3 = 0x10325476
-        var h4 = -0x3C2D1E10
-
-        val msgLenBits = bytes.size.toLong() * 8
-        val paddingLength = if (bytes.size % 64 < 56) 56 - (bytes.size % 64) else 120 - (bytes.size % 64)
-        val padded = ByteArray(bytes.size + paddingLength + 8)
-        bytes.copyInto(padded)
-        padded[bytes.size] = 0x80.toByte()
-
-        for (i in 0 until 8) {
-            padded[padded.size - 1 - i] = ((msgLenBits ushr (i * 8)) and 0xFF).toByte()
-        }
-
-        val w = IntArray(80)
-        for (chunk in padded.indices step 64) {
-            for (i in 0 until 16) {
-                val j = chunk + i * 4
-                w[i] = ((padded[j].toInt() and 0xFF) shl 24) or
-                        ((padded[j + 1].toInt() and 0xFF) shl 16) or
-                        ((padded[j + 2].toInt() and 0xFF) shl 8) or
-                        (padded[j + 3].toInt() and 0xFF)
-            }
-            for (i in 16 until 80) {
-                w[i] = rotateLeft(w[i - 3] xor w[i - 8] xor w[i - 14] xor w[i - 16], 1)
-            }
-
-            var a = h0
-            var b = h1
-            var c = h2
-            var d = h3
-            var e = h4
-
-            for (i in 0 until 80) {
-                val (f, k) = when (i) {
-                    in 0..19 -> ((b and c) or (b.inv() and d)) to 0x5A827999
-                    in 20..39 -> (b xor c xor d) to 0x6ED9EBA1
-                    in 40..59 -> ((b and c) or (b and d) or (c and d)) to -0x70E44324
-                    else -> (b xor c xor d) to -0x359D3E2A
-                }
-                val temp = rotateLeft(a, 5) + f + e + k + w[i]
-                e = d
-                d = c
-                c = rotateLeft(b, 30)
-                b = a
-                a = temp
-            }
-
-            h0 += a
-            h1 += b
-            h2 += c
-            h3 += d
-            h4 += e
-        }
-
-        val result = ByteArray(20)
-        for (i in 0 until 4) {
-            result[i] = ((h0 ushr (24 - i * 8)) and 0xFF).toByte()
-            result[i + 4] = ((h1 ushr (24 - i * 8)) and 0xFF).toByte()
-            result[i + 8] = ((h2 ushr (24 - i * 8)) and 0xFF).toByte()
-            result[i + 12] = ((h3 ushr (24 - i * 8)) and 0xFF).toByte()
-            result[i + 16] = ((h4 ushr (24 - i * 8)) and 0xFF).toByte()
-        }
-        return result
-    }
-
-    fun hmacSha1(key: ByteArray, message: ByteArray): ByteArray {
-        val blockSize = 64
-        val paddedKey = ByteArray(blockSize)
-        if (key.size > blockSize) {
-            val hashed = sha1(key)
-            hashed.copyInto(paddedKey)
-        } else {
-            key.copyInto(paddedKey)
-        }
-
-        val oKeyPad = ByteArray(blockSize) { (paddedKey[it].toInt() xor 0x5C).toByte() }
-        val iKeyPad = ByteArray(blockSize) { (paddedKey[it].toInt() xor 0x36).toByte() }
-
-        val inner = sha1(iKeyPad + message)
-        return sha1(oKeyPad + inner)
-    }
-}
-
-object SpotifyTotp {
-    private const val DEFAULT_RAW_SECRET = ",7/*F(\"rLJ2oxaKL^f+E1xvP@N"
-    const val DEFAULT_VERSION = 61
-
-    val VERSION: Int
-        get() = RemoteConfigManager.current.value.spotifyTotpVersion.takeIf { it > 0 } ?: DEFAULT_VERSION
-
-    private var cachedSecretSource: String? = null
-    private var cachedKeyBytes: ByteArray = ByteArray(0)
-
-    private fun getKeyBytes(): ByteArray {
-        val raw = RemoteConfigManager.current.value.spotifyTotpSecret.takeIf { it.isNotEmpty() } ?: DEFAULT_RAW_SECRET
-        if (raw == cachedSecretSource && cachedKeyBytes.isNotEmpty()) {
-            return cachedKeyBytes
-        }
-        val rStr = buildString {
-            raw.forEachIndexed { idx, c ->
-                append(c.code xor (idx % 33 + 9))
-            }
-        }
-        return rStr.encodeToByteArray().also {
-            cachedSecretSource = raw
-            cachedKeyBytes = it
-        }
-    }
-
-    fun generateTotp(timestampMs: Long = getTimeMillis()): String {
-        val counter = timestampMs / 1000 / 30
-        val buffer = ByteArray(8)
-        for (i in 0 until 8) {
-            buffer[7 - i] = ((counter ushr (i * 8)) and 0xFF).toByte()
-        }
-        val hash = PureSha1.hmacSha1(getKeyBytes(), buffer)
-        val offset = (hash.last().toInt() and 0x0F)
-        val code = ((hash[offset].toInt() and 0x7F) shl 24) or
-                   ((hash[offset + 1].toInt() and 0xFF) shl 16) or
-                   ((hash[offset + 2].toInt() and 0xFF) shl 8) or
-                   (hash[offset + 3].toInt() and 0xFF)
-        val otp = (code % 1000000).toString().padStart(6, '0')
-        return otp
-    }
-}
 
 object SpotifyClient {
     private val settings get() = SettingsManager.settings
@@ -196,75 +63,62 @@ object SpotifyClient {
 
     /**
      * Exchanges a persistent Spotify web session cookie (sp_dc) for an official Web Player Bearer Access Token.
+     * Uses reason=transport with server-synced TOTP and rotating nuance secret. Two-attempt retry on failure.
      */
     suspend fun exchangeCookieForAccessToken(spDc: String): Boolean = withContext(Dispatchers.IO) {
         val cleanCookie = spDc.trim().removePrefix("sp_dc=").trim('"', '\'', ';')
         if (cleanCookie.isEmpty()) return@withContext false
 
         try {
-            val totp = SpotifyTotp.generateTotp()
-            val url = "https://open.spotify.com/api/token?reason=init&productType=web-player&totp=$totp&totpServer=unavailable&totpVer=${SpotifyTotp.VERSION}"
-            val resp = NetworkClient.client.get(url) {
-                header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-                header("Cookie", "sp_dc=$cleanCookie")
-                header("Referer", "https://open.spotify.com/")
-                header("Accept", "application/json")
+            val result = requestTokenWithReason("transport", cleanCookie, forceRefreshNuance = false)
+            if (result.status == TokenStatus.Success) {
+                spDcCookie = cleanCookie
+                accessToken = result.token
+                tokenExpiryMs = result.expiryMs
+                lastError = null
+                fetchProfile()
+                return@withContext true
             }
 
-            if (resp.status.value in 200..299) {
-                val body = resp.bodyAsText()
-                val json = NetworkClient.json.parseToJsonElement(body).jsonObject
-                val token = json["accessToken"]?.jsonPrimitive?.contentOrNull
-                val isAnon = json["isAnonymous"]?.jsonPrimitive?.booleanOrNull ?: false
-                val expiry = json["accessTokenExpirationTimestampMs"]?.jsonPrimitive?.longOrNull
-                    ?: (getTimeMillis() + 3600_000L)
-
-                if (!token.isNullOrEmpty() && !isAnon) {
-                    spDcCookie = cleanCookie
-                    accessToken = token
-                    tokenExpiryMs = expiry
-                    lastError = null
-                    fetchProfile()
-                    return@withContext true
-                } else {
-                    lastError = "Spotify session cookie expired or returned anonymous session"
-                }
-            } else {
-                lastError = "Spotify token exchange HTTP ${resp.status.value}"
+            // Retry once with forced nuance refresh on 400/401/anonymous
+            val retryResult = requestTokenWithReason("transport", cleanCookie, forceRefreshNuance = true)
+            if (retryResult.status == TokenStatus.Success) {
+                spDcCookie = cleanCookie
+                accessToken = retryResult.token
+                tokenExpiryMs = retryResult.expiryMs
+                lastError = null
+                fetchProfile()
+                return@withContext true
             }
+
+            lastError = "Spotify session cookie expired or returned anonymous session"
+            println("[SpotifyClient] exchangeCookieForAccessToken failed: ${retryResult.error ?: "unknown"}")
+            return@withContext false
         } catch (e: Exception) {
             lastError = "Spotify token exchange failed: ${e.message}"
             println("[SpotifyClient] exchangeCookieForAccessToken failed: ${e.message}")
+            return@withContext false
         }
-        false
     }
 
     suspend fun fetchAnonymousAccessToken(): String? = withContext(Dispatchers.IO) {
-        val now = getTimeMillis()
+        val now = PlatformTime.currentTimeMillis()
         if (!anonymousAccessToken.isNullOrEmpty() && now < (anonymousTokenExpiryMs - 60_000L)) {
             return@withContext anonymousAccessToken
         }
         try {
-            val totp = SpotifyTotp.generateTotp()
-            val url = "https://open.spotify.com/api/token?reason=init&productType=web-player&totp=$totp&totpServer=unavailable&totpVer=${SpotifyTotp.VERSION}"
-            val resp = NetworkClient.client.get(url) {
-                header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-                header("Referer", "https://open.spotify.com/")
-                header("Accept", "application/json")
+            val result = requestTokenWithReason("init", null, forceRefreshNuance = false)
+            if (result.status == TokenStatus.Success) {
+                anonymousAccessToken = result.token
+                anonymousTokenExpiryMs = result.expiryMs
+                return@withContext result.token
             }
 
-            if (resp.status.value in 200..299) {
-                val body = resp.bodyAsText()
-                val json = NetworkClient.json.parseToJsonElement(body).jsonObject
-                val token = json["accessToken"]?.jsonPrimitive?.contentOrNull
-                val expiry = json["accessTokenExpirationTimestampMs"]?.jsonPrimitive?.longOrNull
-                    ?: (getTimeMillis() + 3600_000L)
-
-                if (!token.isNullOrEmpty()) {
-                    anonymousAccessToken = token
-                    anonymousTokenExpiryMs = expiry
-                    return@withContext token
-                }
+            val retryResult = requestTokenWithReason("init", null, forceRefreshNuance = true)
+            if (retryResult.status == TokenStatus.Success) {
+                anonymousAccessToken = retryResult.token
+                anonymousTokenExpiryMs = retryResult.expiryMs
+                return@withContext retryResult.token
             }
         } catch (e: Exception) {
             println("[SpotifyClient] fetchAnonymousAccessToken failed: ${e.message}")
@@ -274,7 +128,7 @@ object SpotifyClient {
 
     /** Returns a valid user-authenticated token; never promotes an anonymous token to [accessToken]. */
     suspend fun ensureFreshToken(): String? = withContext(Dispatchers.IO) {
-        val now = getTimeMillis()
+        val now = PlatformTime.currentTimeMillis()
         if (!accessToken.isNullOrEmpty() && now < (tokenExpiryMs - 60_000L)) {
             return@withContext accessToken
         }
@@ -291,6 +145,71 @@ object SpotifyClient {
 
     /** Returns either a user token or an anonymous public catalog token (for search without login). */
     suspend fun ensurePublicToken(): String? = ensureFreshToken() ?: fetchAnonymousAccessToken()
+
+    private data class TokenResult(
+        val status: TokenStatus,
+        val token: String? = null,
+        val expiryMs: Long = 0L,
+        val error: String? = null
+    )
+
+    private enum class TokenStatus { Success, Refused, Failed }
+
+    /**
+     * Requests a Spotify Web Player token via https://open.spotify.com/api/token.
+     * All headers (including Cookie) are set inside the Ktor get() builder block.
+     *
+     * Two-attempt retry: on 400/401/anonymous, force-refresh the nuance secret from gist and retry once.
+     */
+    private suspend fun requestTokenWithReason(
+        reason: String,
+        spDc: String?,
+        forceRefreshNuance: Boolean
+    ): TokenResult = withContext(Dispatchers.IO) {
+        val nuance = SpotifyNuanceManager.getNuance(forceRefresh = forceRefreshNuance)
+        val serverTimeSeconds = SpotifyServerTime.getServerTimeSeconds()
+        val totp = SpotifyTotp.generateTotp(nuance.secret, serverTimeSeconds)
+
+        val url = buildString {
+            append("https://open.spotify.com/api/token?reason=$reason")
+            append("&productType=web-player")
+            append("&totp=$totp")
+            append("&totpServer=$totp")
+            append("&totpVer=${nuance.version}")
+        }
+
+        try {
+            val resp = NetworkClient.client.get(url) {
+                header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+                if (spDc != null) header("Cookie", "sp_dc=$spDc")
+                header("Referer", "https://open.spotify.com/")
+                header("Accept", "application/json")
+            }
+
+            if (resp.status.value in 200..299) {
+                val body = resp.bodyAsText()
+                val json = NetworkClient.json.parseToJsonElement(body).jsonObject
+                val token = json["accessToken"]?.jsonPrimitive?.contentOrNull
+                val isAnon = json["isAnonymous"]?.jsonPrimitive?.booleanOrNull ?: false
+                val expiry = json["accessTokenExpirationTimestampMs"]?.jsonPrimitive?.longOrNull
+                    ?: (PlatformTime.currentTimeMillis() + 3600_000L)
+
+                if (!token.isNullOrEmpty()) {
+                    if (isAnon) {
+                        return@withContext TokenResult(TokenStatus.Refused, token = token, error = "anonymous token")
+                    }
+                    return@withContext TokenResult(TokenStatus.Success, token = token, expiryMs = expiry)
+                }
+                return@withContext TokenResult(TokenStatus.Refused, error = "empty token")
+            } else if (resp.status.value == 401 || resp.status.value == 403) {
+                return@withContext TokenResult(TokenStatus.Refused, error = "HTTP ${resp.status.value}")
+            } else {
+                return@withContext TokenResult(TokenStatus.Failed, error = "HTTP ${resp.status.value}")
+            }
+        } catch (e: Exception) {
+            return@withContext TokenResult(TokenStatus.Failed, error = e.message ?: "unknown error")
+        }
+    }
 
     private fun extractHighestResSpotifyImage(images: JsonArray?): String? {
         if (images == null || images.isEmpty()) return null
