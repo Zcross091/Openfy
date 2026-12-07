@@ -22,32 +22,116 @@ import java.util.Locale
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-object SpotifyTotp {
-    private const val RAW_SECRET = ",7/*F(\"rLJ2oxaKL^f+E1xvP@N"
-    const val VERSION = 61
+data class NuanceSecret(val version: Int, val secret: String)
 
-    private val keyBytes by lazy {
-        val rStr = buildString {
-            RAW_SECRET.forEachIndexed { idx, c ->
-                append(c.code xor (idx % 33 + 9))
+object SpotifyTotp {
+    const val FALLBACK_VERSION = 61
+    const val FALLBACK_SECRET =
+        "GM3TMMJTGYZTQNZVGM4DINJZHA4TGOBYGMZTCMRTGEYDSMJRHE4TEOBUG4YTCMRUGQ4DQOJUGQYTAMRRGA2TCMJSHE3TCMBY"
+
+    private const val NUANCE_GIST_URL =
+        "https://gist.githubusercontent.com/raw/22ed9c6ba463899e933427f7de1f0eef/nuances.json"
+    private const val SERVER_TIME_URL = "https://open.spotify.com/api/server-time"
+    private const val WEB_USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+    @Volatile
+    private var cachedNuance: NuanceSecret? = null
+
+    fun base32Decode(s: String): ByteArray {
+        val out = ArrayList<Byte>((s.length * 5) / 8 + 1)
+        var buffer = 0
+        var bits = 0
+        for (c in s) {
+            val v = when (c) {
+                in 'A'..'Z' -> c.code - 'A'.code
+                in 'a'..'z' -> c.code - 'a'.code
+                in '2'..'7' -> c.code - '2'.code + 26
+                else -> -1
+            }
+            if (v < 0) continue
+            buffer = (buffer shl 5) or v
+            bits += 5
+            if (bits >= 8) {
+                bits -= 8
+                out.add(((buffer ushr bits) and 0xFF).toByte())
             }
         }
-        rStr.toByteArray(Charsets.UTF_8)
+        return out.toByteArray()
     }
 
-    fun generateTotp(timestampMs: Long = System.currentTimeMillis()): String {
-        val counter = timestampMs / 1000 / 30
+    fun fetchNuance(client: OkHttpClient, gson: Gson, forceRefresh: Boolean = false): NuanceSecret {
+        if (!forceRefresh) {
+            cachedNuance?.let { return it }
+        }
+        var best = NuanceSecret(FALLBACK_VERSION, FALLBACK_SECRET)
+        try {
+            val url = if (forceRefresh) "$NUANCE_GIST_URL?t=${System.currentTimeMillis()}" else NUANCE_GIST_URL
+            val req = Request.Builder()
+                .url(url)
+                .header("User-Agent", WEB_USER_AGENT)
+                .header("Accept", "application/json")
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val arr = gson.fromJson(resp.body?.string(), com.google.gson.JsonArray::class.java)
+                    var bestV = -1
+                    arr?.forEach { elem ->
+                        val obj = elem.asJsonObject
+                        val v = obj.get("v")?.asInt ?: -1
+                        val s = obj.get("s")?.asString.orEmpty()
+                        if (v > bestV && s.isNotEmpty()) {
+                            bestV = v
+                            best = NuanceSecret(v, s)
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // Fall back to baked-in v61 nuance secret
+        }
+        cachedNuance = best
+        return best
+    }
+
+    fun fetchServerTimeSeconds(client: OkHttpClient, gson: Gson): Long {
+        try {
+            val req = Request.Builder()
+                .url(SERVER_TIME_URL)
+                .header("User-Agent", WEB_USER_AGENT)
+                .header("Accept", "application/json")
+                .header("Referer", "https://open.spotify.com/")
+                .header("App-Platform", "WebPlayer")
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val obj = gson.fromJson(resp.body?.string(), JsonObject::class.java)
+                    val serverTime = obj?.get("serverTime")?.asLong
+                    if (serverTime != null && serverTime > 0) return serverTime
+                }
+            }
+        } catch (_: Exception) {
+            // Fall back to local epoch
+        }
+        return System.currentTimeMillis() / 1000L
+    }
+
+    fun generateTotp(
+        base32Secret: String = FALLBACK_SECRET,
+        unixSeconds: Long = System.currentTimeMillis() / 1000L
+    ): String {
+        val keyBytes = base32Decode(base32Secret)
+        val counter = unixSeconds / 30L
         val buffer = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).putLong(counter).array()
         val mac = Mac.getInstance("HmacSHA1")
-        val secretKey = SecretKeySpec(keyBytes, "HmacSHA1")
-        mac.init(secretKey)
+        mac.init(SecretKeySpec(keyBytes, "HmacSHA1"))
         val hash = mac.doFinal(buffer)
-        val offset = (hash.last().toInt() and 0x0F)
+        val offset = hash.last().toInt() and 0x0F
         val code = ((hash[offset].toInt() and 0x7F) shl 24) or
-                   ((hash[offset + 1].toInt() and 0xFF) shl 16) or
-                   ((hash[offset + 2].toInt() and 0xFF) shl 8) or
-                   (hash[offset + 3].toInt() and 0xFF)
-        val otp = code % 1000000
+            ((hash[offset + 1].toInt() and 0xFF) shl 16) or
+            ((hash[offset + 2].toInt() and 0xFF) shl 8) or
+            (hash[offset + 3].toInt() and 0xFF)
+        val otp = code % 1_000_000
         return String.format(Locale.US, "%06d", otp)
     }
 }
@@ -76,40 +160,60 @@ object SpotifyClient {
     val isConnected: Boolean
         get() = !accessToken.isNullOrEmpty() || !spDcCookie.isNullOrEmpty()
 
+    private data class TokenBundle(
+        val accessToken: String,
+        val expiresAtMs: Long,
+        val isAnonymous: Boolean
+    )
+
+    private fun requestToken(spDc: String, forceRefresh: Boolean): TokenBundle? {
+        val nuance = SpotifyTotp.fetchNuance(client, gson, forceRefresh)
+        val serverTimeSec = SpotifyTotp.fetchServerTimeSeconds(client, gson)
+        val totp = SpotifyTotp.generateTotp(nuance.secret, serverTimeSec)
+
+        val hasCookie = spDc.isNotBlank()
+        val reason = if (hasCookie) "transport" else "init"
+        val url = "https://open.spotify.com/api/token?reason=$reason&productType=web-player&totp=$totp&totpServer=$totp&totpVer=${nuance.version}"
+        val reqBuilder = Request.Builder()
+            .url(url)
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+            .header("Referer", "https://open.spotify.com/")
+            .header("Accept", "application/json")
+            .header("App-Platform", "WebPlayer")
+        if (hasCookie) {
+            reqBuilder.header("Cookie", "sp_dc=$spDc")
+        }
+
+        client.newCall(reqBuilder.build()).execute().use { resp ->
+            if (!resp.isSuccessful) return null
+            val json = gson.fromJson(resp.body?.string(), JsonObject::class.java) ?: return null
+            val token = json.get("accessToken")?.asString ?: return null
+            if (token.isEmpty()) return null
+            val expiry = json.get("accessTokenExpirationTimestampMs")?.asLong
+                ?: (System.currentTimeMillis() + 3600_000L)
+            val isAnonymous = json.get("isAnonymous")?.asBoolean == true
+            return TokenBundle(token, expiry, isAnonymous)
+        }
+    }
+
     /**
      * Exchanges a persistent Spotify web session cookie (sp_dc) for an official Web Player Bearer Access Token
-     * using the reversed TOTP algorithm for /api/token.
-     * Enables full private library access (Liked Songs, user playlists, following) with zero Developer App setup.
+     * using server-synced TOTP and rotating nuance secrets.
      */
     suspend fun exchangeCookieForAccessToken(spDc: String): Boolean = withContext(Dispatchers.IO) {
         val cleanCookie = spDc.trim().removePrefix("sp_dc=").trim('"', '\'', ';')
         if (cleanCookie.isEmpty()) return@withContext false
 
         try {
-            val totp = SpotifyTotp.generateTotp()
-            val url = "https://open.spotify.com/api/token?reason=init&productType=web-player&totp=$totp&totpServer=unavailable&totpVer=${SpotifyTotp.VERSION}"
-            val req = Request.Builder()
-                .url(url)
-                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-                .header("Cookie", "sp_dc=$cleanCookie")
-                .header("Referer", "https://open.spotify.com/")
-                .header("Accept", "application/json")
-                .build()
+            val bundle = requestToken(cleanCookie, forceRefresh = false)?.takeIf { !it.isAnonymous }
+                ?: requestToken(cleanCookie, forceRefresh = true)?.takeIf { !it.isAnonymous }
 
-            val resp = client.newCall(req).execute()
-            if (resp.isSuccessful) {
-                val json = gson.fromJson(resp.body?.string(), JsonObject::class.java)
-                val token = json.get("accessToken")?.asString
-                val expiry = json.get("accessTokenExpirationTimestampMs")?.asLong
-                    ?: (System.currentTimeMillis() + 3600_000L)
-
-                if (!token.isNullOrEmpty()) {
-                    spDcCookie = cleanCookie
-                    accessToken = token
-                    tokenExpiryMs = expiry
-                    fetchProfile()
-                    return@withContext true
-                }
+            if (bundle != null) {
+                spDcCookie = cleanCookie
+                accessToken = bundle.accessToken
+                tokenExpiryMs = bundle.expiresAtMs
+                fetchProfile()
+                return@withContext true
             }
         } catch (e: Exception) {
             e.printStackTrace()
@@ -118,32 +222,16 @@ object SpotifyClient {
     }
 
     /**
-     * Fetches an anonymous Spotify Web Player Bearer Access Token using TOTP.
-     * Allows searching, browsing playlists, and viewing album tracks even when not logged in!
+     * Fetches an anonymous Spotify Web Player Bearer Access Token using server-synced TOTP.
      */
     suspend fun fetchAnonymousAccessToken(): String? = withContext(Dispatchers.IO) {
         try {
-            val totp = SpotifyTotp.generateTotp()
-            val url = "https://open.spotify.com/api/token?reason=init&productType=web-player&totp=$totp&totpServer=unavailable&totpVer=${SpotifyTotp.VERSION}"
-            val req = Request.Builder()
-                .url(url)
-                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-                .header("Referer", "https://open.spotify.com/")
-                .header("Accept", "application/json")
-                .build()
-
-            val resp = client.newCall(req).execute()
-            if (resp.isSuccessful) {
-                val json = gson.fromJson(resp.body?.string(), JsonObject::class.java)
-                val token = json.get("accessToken")?.asString
-                val expiry = json.get("accessTokenExpirationTimestampMs")?.asLong
-                    ?: (System.currentTimeMillis() + 3600_000L)
-
-                if (!token.isNullOrEmpty()) {
-                    accessToken = token
-                    tokenExpiryMs = expiry
-                    return@withContext token
-                }
+            val bundle = requestToken("", forceRefresh = false)
+                ?: requestToken("", forceRefresh = true)
+            if (bundle != null) {
+                accessToken = bundle.accessToken
+                tokenExpiryMs = bundle.expiresAtMs
+                return@withContext bundle.accessToken
             }
         } catch (e: Exception) {
             e.printStackTrace()

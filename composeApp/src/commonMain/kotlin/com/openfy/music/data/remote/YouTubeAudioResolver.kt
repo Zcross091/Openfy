@@ -304,6 +304,34 @@ object YouTubeAudioResolver {
         }
     }
 
+    private suspend fun isStreamPlayable(url: String, userAgent: String): Boolean {
+        return try {
+            val resp = NetworkClient.client.get(url) {
+                header("Range", "bytes=0-1")
+                if (userAgent.isNotEmpty()) header("User-Agent", userAgent)
+            }
+            if (resp.status.value !in 200..206) return false
+
+            if (url.contains("googlevideo.com")) {
+                val contentRange = resp.headers["Content-Range"]
+                val totalLength = contentRange?.substringAfterLast('/')?.trim()?.toLongOrNull()
+                val rangeHeader = if (totalLength != null && totalLength > 2L) {
+                    "bytes=${totalLength - 2}-${totalLength - 1}"
+                } else {
+                    "bytes=1048576-1049000"
+                }
+                val endResp = NetworkClient.client.get(url) {
+                    header("Range", rangeHeader)
+                    if (userAgent.isNotEmpty()) header("User-Agent", userAgent)
+                }
+                if (endResp.status.value !in 200..206) return false
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /**
      * Resolves the best audio stream for a track using dynamic client fallback:
      * Attempts preferred client -> falls back through JioSaavn, iOS, Android VR, visionOS, TV, and Piped.
@@ -371,9 +399,11 @@ object YouTubeAudioResolver {
             }
             if (!candidateUrl.isNullOrEmpty()) {
                 val ua = getClientUserAgent(client)
-                streamCache[cacheKey] = candidateUrl
-                streamClientCache[cacheKey] = client
-                return@withContext ResolvedStream(candidateUrl, client, ua)
+                if (isStreamPlayable(candidateUrl, ua)) {
+                    streamCache[cacheKey] = candidateUrl
+                    streamClientCache[cacheKey] = client
+                    return@withContext ResolvedStream(candidateUrl, client, ua)
+                }
             }
         }
 

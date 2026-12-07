@@ -254,21 +254,31 @@ object YouTubeAudioResolver {
                 reqBuilder.header("User-Agent", userAgent)
             }
             val resp = fastCheckClient.newCall(reqBuilder.build()).execute()
-            val initialOk = resp.use { it.code in 200..206 }
+            val (initialOk, totalLength) = resp.use { r ->
+                val ok = r.code in 200..206
+                val contentRange = r.header("Content-Range")
+                val total = contentRange?.substringAfterLast('/')?.trim()?.toLongOrNull()
+                ok to total
+            }
             if (!initialOk) return false
 
-            // For Google Video CDN streams, check whether the CDN allows reading past 1MB.
-            // If the CDN returns 403 on range past 1048576, mark stream as unplayable so fallback engages.
+            // For Google Video CDN streams, verify the stream is reachable at the end of the file
+            // (matching ShadeTube's last-byte range check) so truncated/capped streams are rejected.
             if (url.contains("googlevideo.com")) {
-                val past1MbReq = Request.Builder()
-                    .url(url)
-                    .header("Range", "bytes=1048576-1049000")
-                if (!userAgent.isNullOrEmpty()) {
-                    past1MbReq.header("User-Agent", userAgent)
+                val rangeHeader = if (totalLength != null && totalLength > 2L) {
+                    "bytes=${totalLength - 2}-${totalLength - 1}"
+                } else {
+                    "bytes=1048576-1049000"
                 }
-                val past1MbResp = fastCheckClient.newCall(past1MbReq.build()).execute()
-                val past1MbOk = past1MbResp.use { it.code in 200..206 }
-                if (!past1MbOk) {
+                val endReq = Request.Builder()
+                    .url(url)
+                    .header("Range", rangeHeader)
+                if (!userAgent.isNullOrEmpty()) {
+                    endReq.header("User-Agent", userAgent)
+                }
+                val endResp = fastCheckClient.newCall(endReq.build()).execute()
+                val endOk = endResp.use { it.code in 200..206 }
+                if (!endOk) {
                     return false
                 }
             }

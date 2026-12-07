@@ -2,12 +2,17 @@ package com.openfy.music.service
 
 import android.app.PendingIntent
 import android.content.Intent
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -16,11 +21,27 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.openfy.music.MainActivity
 import com.openfy.music.player.PlaybackManager
+import java.io.File
 
 @UnstableApi
 class MusicService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+
+    companion object {
+        @Volatile
+        private var audioCache: SimpleCache? = null
+
+        fun getAudioCache(service: MusicService): SimpleCache {
+            return audioCache ?: synchronized(this) {
+                audioCache ?: SimpleCache(
+                    File(service.cacheDir, "openfy_audio_cache"),
+                    LeastRecentlyUsedCacheEvictor(256L * 1024L * 1024L),
+                    StandaloneDatabaseProvider(service)
+                ).also { audioCache = it }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -45,7 +66,13 @@ class MusicService : MediaSessionService() {
                 )
             )
 
-        // 2. Configure snappy, low-latency buffer to start playback within 1.5 seconds
+        // 2. Wrap HTTP data source in a 256MB SimpleCache for chunked local buffering (prevents CDN mid-stream drops)
+        val cacheDataSourceFactory = CacheDataSource.Factory()
+            .setCache(getAudioCache(this))
+            .setUpstreamDataSourceFactory(httpDataSourceFactory)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+
+        // 3. Configure snappy, low-latency buffer to start playback within 1.5 seconds
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 15_000,   // Min buffer before playback starts/resumes (15s)
@@ -68,7 +95,7 @@ class MusicService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .setMediaSourceFactory(
-                DefaultMediaSourceFactory(this).setDataSourceFactory(httpDataSourceFactory)
+                DefaultMediaSourceFactory(this).setDataSourceFactory(cacheDataSourceFactory)
             )
             .setLoadControl(loadControl)
             .build()
