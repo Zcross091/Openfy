@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Openfy — Cross-Platform Spotify & YouTube Music Client (Windows, macOS, Android, iOS)</title>
+  <meta name="description" content="Connect Spotify and YouTube Music at once. Like tracks, build playlists, and stream unthrottled 320kbps audio with live synced karaoke lyrics across Windows, macOS, Android, and iOS." />
+  <meta name="keywords" content="Openfy, open source music player, Spotify client, YouTube Music client, dual account sync, Compose Multiplatform, ExoPlayer, AVPlayer, synced lyrics, LRCLIB, Android APK, iOS IPA, Windows macOS music app" />
+  <meta name="author" content="Zcross091" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <meta name="theme-color" content="#121212" />
+  <link rel="canonical" href="https://zcross091.github.io/Openfy/" />
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Openfy" />
+  <meta property="og:title" content="Openfy — Spotify & YouTube Music Unified Client" />
+  <meta property="og:description" content="Connect Spotify & YouTube Music simultaneously. Dual-account playlist & like sync, 320kbps unthrottled streaming, and live karaoke lyrics for Windows, macOS, Android & iOS." />
+  <meta property="og:url" content="https://zcross091.github.io/Openfy/" />
+  <meta property="og:image" content="https://raw.githubusercontent.com/Zcross091/Openfy/main/docs/screenshots/04_now_playing.jpg" />
+  <meta property="og:image:alt" content="Openfy Now Playing screen with high-resolution artwork and controls" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Openfy — Spotify & YouTube Music Unified Client" />
+  <meta name="twitter:description" content="Stream unthrottled 320kbps audio, sync playlists & likes across Spotify and YouTube Music, and view live karaoke lyrics on Windows, macOS, Android & iOS." />
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/Zcross091/Openfy/main/docs/screenshots/04_now_playing.jpg" />
+
+  <!-- Icons -->
+  <link rel="icon" type="image/png" href="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" />
+  <link rel="apple-touch-icon" href="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Structured Data: SoftwareApplication -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Openfy",
+    "operatingSystem": "Windows, macOS, Android, iOS",
+    "applicationCategory": "MultimediaApplication",
+    "applicationSubCategory": "MusicPlayer",
+    "softwareVersion": "1.3.8",
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://zcross091.github.io/Openfy/",
+    "downloadUrl": "https://github.com/Zcross091/Openfy/releases/latest",
+    "installUrl": "https://github.com/Zcross091/Openfy/releases/latest",
+    "screenshot": [
+      "https://raw.githubusercontent.com/Zcross091/Openfy/main/docs/screenshots/01_home_screen.jpg",
+      "https://raw.githubusercontent.com/Zcross091/Openfy/main/docs/screenshots/04_now_playing.jpg",
+      "https://raw.githubusercontent.com/Zcross091/Openfy/main/docs/screenshots/05_synced_lyrics.jpg"
+    ],
+    "description": "Openfy is an open-source, cross-platform music streaming client built with Compose Multiplatform that connects Spotify and YouTube Music simultaneously with ISRC-backed dual-account sync, multi-client 320kbps audio resolution, and live LRCLIB karaoke lyrics.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Zcross091",
+      "url": "https://github.com/Zcross091"
+    }
+  }
+  </script>
+
+  <!-- Structured Data: FAQPage -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How does Openfy sync playlists and likes across Spotify and YouTube Music?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Openfy uses an ISRC-backed TrackIdMapper with normalized title and artist slug fallback. When you tap Heart or save a track in the unified Add-to-Playlist sheet, Openfy writes concurrently to both connected accounts and rolls back local UI state cleanly if all backends fail."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does Openfy avoid mid-song buffering drops and YouTube throttling?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Openfy resolves streams through a prioritized multi-client chain (JioSaavn HQ 320kbps AAC, iOS Direct, Android VR, Apple visionOS, NewPipe Extractor, and TV Cobalt), verifies the last two bytes of each stream via Content-Range before playback, buffers through a 256 MB ExoPlayer SimpleCache, and includes a Stall Detection Watchdog that fails over while preserving your exact timestamp."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How are Spotify and YouTube Music session cookies stored?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Session cookies (sp_dc and SAPISID) and OAuth tokens are encrypted at rest using CookieCrypto (AndroidKeyStore on Android, AES-256-GCM on Desktop, and authenticated cipher on iOS)."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I install Openfy on iOS without jailbreak?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Download Openfy.ipa from the latest GitHub release and sideload it using AltStore, SideStore, TrollStore, or Sideloadly. On iOS 16+, enable Developer Mode in Settings > Privacy & Security and trust your signing profile in VPN & Device Management."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg-base: #090a0c;
+      --bg-surface: #121212;
+      --bg-card: #181818;
+      --bg-card-hover: #222326;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #ffffff;
+      --text-secondary: #b3b3b3;
+      --text-muted: #8a8f98;
+      --accent: #1db954;
+      --accent-hover: #1ed760;
+      --accent-glow: rgba(29, 185, 84, 0.25);
+      --font-display: 'Syne', sans-serif;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-pill: 9999px;
+      --container-max: 1180px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(29, 185, 84, 0.12), transparent 42%),
+        radial-gradient(circle at 82% 78%, rgba(29, 185, 84, 0.08), transparent 46%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Full-bleed 2D Three.js Shader Stage */
+    #bg-stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      display: block;
+    }
+
+    .page-shell {
+      position: relative;
+      z-index: 10;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 12px;
+      z-index: 100;
+      background: var(--accent);
+      color: #000;
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+    }
+    .skip-link:focus {
+      left: 12px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header & Navigation */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: rgba(9, 10, 12, 0.78);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 68px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 1.2rem;
+      letter-spacing: -0.02em;
+      min-height: 44px;
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .nav-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.92rem;
+      font-weight: 500;
+      padding: 10px 14px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      border-radius: var(--radius-pill);
+      transition: color 180ms ease, background-color 180ms ease;
+    }
+
+    .nav-links a:hover,
+    .nav-links a:focus-visible {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.06);
+      outline: none;
+    }
+
+    .nav-links a:focus-visible,
+    .btn:focus-visible,
+    .tab-btn:focus-visible,
+    .faq-trigger:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 11px 20px;
+      border-radius: var(--radius-pill);
+      font-family: var(--font-sans);
+      font-weight: 600;
+      font-size: 0.94rem;
+      text-decoration: none;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #051409;
+      box-shadow: 0 8px 24px var(--accent-glow);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: rgba(24, 24, 24, 0.85);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-card-hover);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 56px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 44px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      background: rgba(29, 185, 84, 0.12);
+      border: 1px solid rgba(29, 185, 84, 0.35);
+      color: #6ee79a;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      margin-bottom: 20px;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2.2rem, 4.6vw, 3.65rem);
+      font-weight: 800;
+      line-height: 1.07;
+      letter-spacing: -0.03em;
+      margin: 0 0 20px;
+    }
+
+    .accent-text {
+      color: var(--accent);
+    }
+
+    .hero-lead {
+      font-size: 1.08rem;
+      color: var(--text-secondary);
+      max-width: 58ch;
+      margin: 0 0 28px;
+    }
+
+    .hero-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px 24px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .hero-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Interactive Player Preview Card */
+    .player-card {
+      background: rgba(20, 21, 24, 0.88);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .player-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .engine-pill {
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: rgba(29, 185, 84, 0.14);
+      color: #6ee79a;
+      border: 1px solid rgba(29, 185, 84, 0.35);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      min-height: 32px;
+    }
+
+    .player-screen-frame {
+      position: relative;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      background: #0e0e0e;
+      aspect-ratio: 9 / 16;
+      max-height: 410px;
+      margin: 0 auto 16px;
+    }
+
+    .player-screen-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .player-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    /* Sections */
+    section {
+      padding: 64px 0;
+    }
+
+    .section-head {
+      max-width: 680px;
+      margin-bottom: 36px;
+    }
+
+    .section-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    h2 {
+      font-family: var(--font-display);
+      font-size: clamp(1.65rem, 3vw, 2.4rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0 0 12px;
+    }
+
+    .section-desc {
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    /* Feature Grid */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: rgba(24, 24, 24, 0.86);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      background: rgba(30, 32, 36, 0.92);
+    }
+
+    .card-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: #6ee79a;
+      background: rgba(29, 185, 84, 0.12);
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 12px;
+    }
+
+    .card h3 {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      margin: 0 0 8px;
+    }
+
+    .card p {
+      color: var(--text-secondary);
+      font-size: 0.94rem;
+      margin: 0;
+    }
+
+    /* Fallback Chain Strip */
+    .pipeline-box {
+      background: rgba(18, 18, 18, 0.9);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+    }
+
+    .chain {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .chain-node {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: #1d1f23;
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--text-primary);
+    }
+
+    .chain-node.primary {
+      border-color: rgba(29, 185, 84, 0.5);
+      background: rgba(29, 185, 84, 0.14);
+      color: #86efac;
+    }
+
+    .chain-arrow {
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* Screenshots Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .shot {
+      background: rgba(24, 24, 24, 0.85);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      text-align: center;
+    }
+
+    .shot img {
+      width: 100%;
+      aspect-ratio: 9 / 19;
+      object-fit: cover;
+      border-radius: var(--radius-sm);
+      display: block;
+      margin-bottom: 10px;
+    }
+
+    .shot figcaption {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    /* Download Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .tab-btn {
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: rgba(24, 24, 24, 0.85);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--accent);
+      color: #051409;
+      border-color: var(--accent);
+    }
+
+    .download-panel {
+      background: rgba(24, 24, 24, 0.9);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+    }
+
+    .download-panel[hidden] {
+      display: none;
+    }
+
+    .download-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 18px 0 12px;
+    }
+
+    .helper-list {
+      margin: 14px 0 0;
+      padding-left: 20px;
+      color: var(--text-secondary);
+      font-size: 0.93rem;
+    }
+
+    /* FAQ Accordion */
+    .faq-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .faq-item {
+      background: rgba(24, 24, 24, 0.86);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .faq-trigger {
+      width: 100%;
+      min-height: 54px;
+      padding: 16px 20px;
+      background: transparent;
+      border: 0;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      font-weight: 600;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      cursor: pointer;
+    }
+
+    .faq-panel {
+      padding: 0 20px 18px;
+      color: var(--text-secondary);
+      font-size: 0.94rem;
+    }
+
+    .faq-panel[hidden] {
+      display: none;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border-subtle);
+      padding: 36px 0 48px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+
+    .footer-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .footer-links a:hover {
+      color: var(--text-primary);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 980px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+      }
+      .cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .gallery-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 768px) {
+      .nav-links {
+        display: none;
+      }
+      .cards-grid,
+      .gallery-grid {
+        grid-template-columns: 1fr;
+      }
+      .hero {
+        padding: 44px 0 36px;
+      }
+      section {
+        padding: 44px 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- Three.js 2D Acoustic Wave & Harmonic Shader Background -->
+  <canvas id="bg-stage" aria-hidden="true"></canvas>
+
+  <div class="page-shell">
+    <header>
+      <div class="container nav-bar">
+        <a href="#top" class="brand" aria-label="Openfy Home">
+          <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="Openfy icon" width="34" height="34" />
+          <span>Openfy</span>
+        </a>
+
+        <nav aria-label="Primary Navigation">
+          <ul class="nav-links">
+            <li><a href="#features">Features</a></li>
+            <li><a href="#engine">Audio Engine</a></li>
+            <li><a href="#showcase">Showcase</a></li>
+            <li><a href="#download">Download</a></li>
+            <li><a href="#faq">FAQ</a></li>
+          </ul>
+        </nav>
+
+        <div class="nav-actions">
+          <a class="btn btn-secondary" href="https://github.com/Zcross091/Openfy" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a class="btn btn-primary" href="#download">Download v1.3.8</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- Hero Section -->
+      <section id="top" class="hero">
+        <div class="container hero-grid">
+          <div>
+            <div class="eyebrow">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span>v1.3.8 · MIT Open Source · Compose Multiplatform</span>
+            </div>
+            <h1>
+              Spotify &amp; YouTube Music,<br />
+              <span class="accent-text">Synced in One Native App.</span>
+            </h1>
+            <p class="hero-lead">
+              Connect both accounts at once. Like songs, manage playlists across services simultaneously with ISRC matching, and stream unthrottled 320kbps audio with live karaoke lyrics on Windows, macOS, Android, and iOS.
+            </p>
+            <div class="hero-ctas">
+              <a class="btn btn-primary" href="#download">Get Openfy v1.3.8</a>
+              <a class="btn btn-secondary" href="https://github.com/Zcross091/Openfy/releases/latest" target="_blank" rel="noopener noreferrer">All Release Assets</a>
+            </div>
+            <div class="hero-meta">
+              <span>4 Platforms: Win / macOS / Android / iOS</span>
+              <span>320kbps AAC + RVX Fallback</span>
+              <span>Encrypted Session Storage</span>
+            </div>
+          </div>
+
+          <aside class="player-card" aria-label="Interactive Openfy Preview">
+            <div class="player-card-top">
+              <span>NOW PLAYING PREVIEW</span>
+              <button type="button" class="engine-pill" id="engine-cycle-btn" aria-live="polite">
+                Source: JioSaavn HQ 320k
+              </button>
+            </div>
+            <div class="player-screen-frame">
+              <img
+                id="preview-img"
+                src="docs/screenshots/04_now_playing.jpg"
+                alt="Openfy Now Playing screen preview"
+                loading="eager"
+                width="360"
+                height="640"
+              />
+            </div>
+            <div class="player-caption">
+              <span id="preview-label">Now Playing · 1000×1000 HD Artwork &amp; Controls</span>
+              <button type="button" class="btn btn-secondary" id="next-preview-btn" style="min-height: 36px; padding: 6px 14px; font-size: 0.82rem;">
+                Next Screen
+              </button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Core Features -->
+      <section id="features">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">Capabilities</div>
+            <h2>Built for listeners who live across both ecosystems</h2>
+            <p class="section-desc">
+              Written in Kotlin Multiplatform and Swift with native audio engines on every platform — ExoPlayer on Android and AVPlayer on iOS.
+            </p>
+          </div>
+
+          <div class="cards-grid">
+            <article class="card">
+              <span class="card-tag">Dual-Account Sync</span>
+              <h3>Unified Add-to-Playlist &amp; Likes</h3>
+              <p>
+                Write directly to Spotify and YouTube Music playlists in one sheet using ISRC-backed matching (<code>TrackIdMapper</code>), retry failed actions, and automatic state rollback.
+              </p>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">320kbps + Multi-Client</span>
+              <h3>Unthrottled Audio Resolution</h3>
+              <p>
+                Streams 320kbps AAC via JioSaavn HQ and falls back across RVX YouTube Music clients (<code>ANDROID_VR</code>, <code>IOS</code>, <code>VISIONOS</code>, NewPipeExtractor, and TV Cobalt).
+              </p>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">Anti-Stall Engine</span>
+              <h3>Last-Byte Check &amp; 256 MB Cache</h3>
+              <p>
+                Verifies stream reachability at the end of the file before playback, buffers through a 256 MB ExoPlayer <code>SimpleCache</code>, and switches sources seamlessly without resetting to 0:00.
+              </p>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">Karaoke Lyrics</span>
+              <h3>Real-Time Synced Lyrics</h3>
+              <p>
+                Full-screen LRCLIB-powered lyrics with line-by-line autoscroll and tap-to-seek directly inside the Now Playing experience.
+              </p>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">Native OS Controls</span>
+              <h3>Lock Screen &amp; Media Keys</h3>
+              <p>
+                Android Media3 <code>MediaSessionService</code> notification controls and iOS <code>MPNowPlayingInfoCenter</code> / <code>MPRemoteCommandCenter</code> for AirPods and Apple Watch.
+              </p>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">Security &amp; OTA</span>
+              <h3>Encrypted Cookies &amp; Remote Config</h3>
+              <p>
+                <code>CookieCrypto</code> encrypts session cookies at rest via AndroidKeyStore, Desktop AES-256-GCM, and iOS cipher, while OTA remote config keeps client versions current.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Multi-Client Fallback Pipeline -->
+      <section id="engine">
+        <div class="container">
+          <div class="pipeline-box">
+            <div class="section-kicker">Stream Resilience Architecture</div>
+            <h2>Automated Multi-Client Failover Chain</h2>
+            <p class="section-desc">
+              If any upstream CDN returns HTTP 403, stalls for over 4 seconds, or fails last-byte <code>Content-Range</code> verification, Openfy fails over to the next engine while preserving your exact playback timestamp.
+            </p>
+            <div class="chain" role="list" aria-label="Streaming fallback order">
+              <span class="chain-node primary" role="listitem">1. JioSaavn HQ (320k AAC)</span>
+              <span class="chain-arrow" aria-hidden="true">-&gt;</span>
+              <span class="chain-node" role="listitem">2. iOS Direct</span>
+              <span class="chain-arrow" aria-hidden="true">-&gt;</span>
+              <span class="chain-node" role="listitem">3. Android VR (Meta Quest)</span>
+              <span class="chain-arrow" aria-hidden="true">-&gt;</span>
+              <span class="chain-node" role="listitem">4. Apple visionOS</span>
+              <span class="chain-arrow" aria-hidden="true">-&gt;</span>
+              <span class="chain-node" role="listitem">5. NewPipe Extractor</span>
+              <span class="chain-arrow" aria-hidden="true">-&gt;</span>
+              <span class="chain-node" role="listitem">6. TV Cobalt</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Visual Showcase -->
+      <section id="showcase">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">Visual Showcase</div>
+            <h2>1:1 Spotify-grade interface across devices</h2>
+            <p class="section-desc">
+              Shared Compose Multiplatform UI with 1000×1000 HD artwork upscaling, responsive search, library management, and live synced lyrics.
+            </p>
+          </div>
+
+          <div class="gallery-grid">
+            <figure class="shot">
+              <img src="docs/screenshots/01_home_screen.jpg" alt="Openfy Home Feed screen" loading="lazy" width="220" height="460" />
+              <figcaption>1. Home Feed &amp; Charts</figcaption>
+            </figure>
+            <figure class="shot">
+              <img src="docs/screenshots/02_search_browse.jpg" alt="Openfy Search and Browse screen" loading="lazy" width="220" height="460" />
+              <figcaption>2. Search &amp; Genres</figcaption>
+            </figure>
+            <figure class="shot">
+              <img src="docs/screenshots/03_your_library.jpg" alt="Openfy Your Library screen" loading="lazy" width="220" height="460" />
+              <figcaption>3. Unified Library</figcaption>
+            </figure>
+            <figure class="shot">
+              <img src="docs/screenshots/04_now_playing.jpg" alt="Openfy Now Playing screen" loading="lazy" width="220" height="460" />
+              <figcaption>4. Now Playing &amp; Source Switcher</figcaption>
+            </figure>
+            <figure class="shot">
+              <img src="docs/screenshots/05_synced_lyrics.jpg" alt="Openfy Synced Karaoke Lyrics screen" loading="lazy" width="220" height="460" />
+              <figcaption>5. Live Synced Lyrics</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- Download Section -->
+      <section id="download">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">Downloads · v1.3.8</div>
+            <h2>Install Openfy on your platform</h2>
+            <p class="section-desc">
+              Official pre-built binaries published directly from GitHub Actions with SHA-256 verification.
+            </p>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="Platform downloads">
+            <button type="button" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-android" id="tab-android">Android</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-ios" id="tab-ios">iOS</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-windows" id="tab-windows">Windows</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-macos" id="tab-macos">macOS</button>
+          </div>
+
+          <div class="download-panel" role="tabpanel" id="panel-android" aria-labelledby="tab-android">
+            <h3>Android APK (Android 8.0+)</h3>
+            <p class="section-desc">Signed release APK with foreground Media3 ExoPlayer, lock-screen controls, and in-place updates.</p>
+            <div class="download-links">
+              <a class="btn btn-primary" href="https://github.com/Zcross091/Openfy/releases/latest/download/Openfy.apk">Download Openfy.apk</a>
+              <a class="btn btn-secondary" href="https://github.com/Zcross091/Openfy/releases/latest" target="_blank" rel="noopener noreferrer">View SHA256SUMS.txt</a>
+            </div>
+            <ol class="helper-list">
+              <li>Download <code>Openfy.apk</code> on your Android device.</li>
+              <li>Open the file and allow <em>Install unknown apps</em> if prompted.</li>
+            </ol>
+          </div>
+
+          <div class="download-panel" role="tabpanel" id="panel-ios" aria-labelledby="tab-ios" hidden>
+            <h3>iOS IPA (iOS 16+)</h3>
+            <p class="section-desc">Ad-hoc signed IPA powered by native AVPlayer, MPNowPlayingInfoCenter, and AirPods/Watch controls.</p>
+            <div class="download-links">
+              <a class="btn btn-primary" href="https://github.com/Zcross091/Openfy/releases/latest/download/Openfy.ipa">Download Openfy.ipa</a>
+              <a class="btn btn-secondary" href="https://github.com/Zcross091/Openfy/releases/latest" target="_blank" rel="noopener noreferrer">View SHA256SUMS-ios.txt</a>
+            </div>
+            <ol class="helper-list">
+              <li>Sideload <code>Openfy.ipa</code> using <strong>AltStore</strong>, <strong>SideStore</strong>, <strong>TrollStore</strong>, or <strong>Sideloadly</strong>.</li>
+              <li>On iOS 16+, enable <strong>Developer Mode</strong> in <em>Settings &gt; Privacy &amp; Security</em> and trust your certificate under <em>VPN &amp; Device Management</em>.</li>
+            </ol>
+          </div>
+
+          <div class="download-panel" role="tabpanel" id="panel-windows" aria-labelledby="tab-windows" hidden>
+            <h3>Windows Desktop (x64)</h3>
+            <p class="section-desc">Native Compose Desktop build with installer, MSI package, or portable archive.</p>
+            <div class="download-links">
+              <a class="btn btn-primary" href="https://github.com/Zcross091/Openfy/releases/latest/download/Openfy-Setup.exe">Download Openfy-Setup.exe</a>
+              <a class="btn btn-secondary" href="https://github.com/Zcross091/Openfy/releases/latest/download/Openfy.msi">Openfy.msi</a>
+              <a class="btn btn-secondary" href="https://github.com/Zcross091/Openfy/releases/latest/download/Openfy-windows-x64.zip">Portable ZIP</a>
+            </div>
+          </div>
+
+          <div class="download-panel" role="tabpanel" id="panel-macos" aria-labelledby="tab-macos" hidden>
+            <h3>macOS Desktop (Apple Silicon &amp; Intel)</h3>
+            <p class="section-desc">Native DMG disk image, PKG installer, and portable ZIP archive.</p>
+            <div class="download-links">
+              <a class="btn btn-primary" href="https://github.com/Zcross091/Openfy/releases/latest/download/Openfy.dmg">Download Openfy.dmg</a>
+              <a class="btn btn-secondary" href="https://github.com/Zcross091/Openfy/releases/latest/download/Openfy.pkg">Openfy.pkg</a>
+              <a class="btn btn-secondary" href="https://github.com/Zcross091/Openfy/releases/latest/download/Openfy-macos.zip">Portable ZIP</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">FAQ</div>
+            <h2>Technical &amp; Installation Questions</h2>
+          </div>
+
+          <div class="faq-list">
+            <div class="faq-item">
+              <button type="button" class="faq-trigger" aria-expanded="true" aria-controls="faq-1" id="faq-btn-1">
+                <span>How does Openfy sync playlists and likes across Spotify and YouTube Music?</span>
+                <span aria-hidden="true">-</span>
+              </button>
+              <div class="faq-panel" id="faq-1" role="region" aria-labelledby="faq-btn-1">
+                Openfy uses an ISRC-backed <code>TrackIdMapper</code> with normalized <code>title::artist</code> slug fallback. When you tap Heart or save a track in the unified Add-to-Playlist sheet, Openfy writes concurrently to both connected services and rolls back local UI state cleanly if all backends fail.
+              </div>
+            </div>
+
+            <div class="faq-item">
+              <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-2" id="faq-btn-2">
+                <span>How does Openfy prevent mid-song playback stops?</span>
+                <span aria-hidden="true">+</span>
+              </button>
+              <div class="faq-panel" id="faq-2" role="region" aria-labelledby="faq-btn-2" hidden>
+                Before playback begins, Openfy probes the last two bytes of <code>googlevideo.com</code> streams via <code>Content-Range</code> to reject capped links, buffers audio through a 256 MB ExoPlayer <code>SimpleCache</code>, and runs a Stall Detection Watchdog that fails over to the next client while keeping your exact timestamp.
+              </div>
+            </div>
+
+            <div class="faq-item">
+              <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-3" id="faq-btn-3">
+                <span>Are my Spotify and YouTube cookies stored securely?</span>
+                <span aria-hidden="true">+</span>
+              </button>
+              <div class="faq-panel" id="faq-3" role="region" aria-labelledby="faq-btn-3" hidden>
+                Yes. Session cookies (<code>sp_dc</code> and <code>SAPISID</code>) and tokens are encrypted at rest via <code>CookieCrypto</code> (AndroidKeyStore on Android, AES-256-GCM on Desktop, and authenticated cipher on iOS).
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-inner">
+        <div>
+          <strong>Openfy</strong> · MIT Licensed · Built for educational and personal research purposes.
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/Zcross091/Openfy" target="_blank" rel="noopener noreferrer">Repository</a>
+          <a href="https://github.com/Zcross091/Openfy/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a href="https://github.com/Zcross091/Openfy/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contributing</a>
+          <a href="https://github.com/Zcross091/Openfy/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Interactive UI + Three.js 2D Shader Controller -->
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.170.0/build/three.module.js';
+
+    // 1. Interactive Preview Card Switcher
+    const screens = [
+      { src: 'docs/screenshots/04_now_playing.jpg', label: 'Now Playing · 1000×1000 HD Artwork & Controls' },
+      { src: 'docs/screenshots/05_synced_lyrics.jpg', label: 'Synced Lyrics · Real-Time LRCLIB Karaoke' },
+      { src: 'docs/screenshots/01_home_screen.jpg', label: 'Home Feed · Top Charts & Quick Picks' },
+      { src: 'docs/screenshots/02_search_browse.jpg', label: 'Search · Unified Spotify & YouTube Discovery' },
+      { src: 'docs/screenshots/03_your_library.jpg', label: 'Your Library · Dual-Synced Playlists & Likes' }
+    ];
+    let screenIdx = 0;
+    const previewImg = document.getElementById('preview-img');
+    const previewLabel = document.getElementById('preview-label');
+    const nextPreviewBtn = document.getElementById('next-preview-btn');
+
+    if (nextPreviewBtn && previewImg && previewLabel) {
+      nextPreviewBtn.addEventListener('click', () => {
+        screenIdx = (screenIdx + 1) % screens.length;
+        previewImg.src = screens[screenIdx].src;
+        previewLabel.textContent = screens[screenIdx].label;
+      });
+    }
+
+    const engines = [
+      'Source: JioSaavn HQ 320k',
+      'Source: iOS Direct AAC',
+      'Source: Android VR (RVX)',
+      'Source: Apple visionOS',
+      'Source: NewPipe Extractor'
+    ];
+    let engineIdx = 0;
+    const engineBtn = document.getElementById('engine-cycle-btn');
+    if (engineBtn) {
+      engineBtn.addEventListener('click', () => {
+        engineIdx = (engineIdx + 1) % engines.length;
+        engineBtn.textContent = engines[engineIdx];
+      });
+    }
+
+    // 2. Platform Download Tabs
+    const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
+    const panels = Array.from(document.querySelectorAll('.download-panel'));
+    tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.getAttribute('aria-controls');
+        tabBtns.forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
+        panels.forEach((p) => {
+          p.hidden = p.id !== targetId;
+        });
+      });
+    });
+
+    // 3. FAQ Accordion
+    const faqBtns = Array.from(document.querySelectorAll('.faq-trigger'));
+    faqBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const expanded = btn.getAttribute('aria-expanded') === 'true';
+        const panel = document.getElementById(btn.getAttribute('aria-controls'));
+        btn.setAttribute('aria-expanded', String(!expanded));
+        btn.lastElementChild.textContent = expanded ? '+' : '-';
+        if (panel) panel.hidden = expanded;
+      });
+    });
+
+    // 4. Three.js 2D GLSL Shader Background (Three.js-3D-Web compliant)
+    const canvas = document.getElementById('bg-stage');
+    if (canvas) {
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'low-power' });
+      } catch {
+        renderer = null;
+      }
+
+      if (renderer) {
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const isMobile = window.innerWidth < 768;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+        const uniforms = {
+          uTime: { value: 0 },
+          uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+          uMouse: { value: new THREE.Vector2(0.5, 0.5) },
+          uTargetMouse: { value: new THREE.Vector2(0.5, 0.5) },
+          uColorBg: { value: new THREE.Color('#090a0c') },
+          uColorWave: { value: new THREE.Color('#1db954') }
+        };
+
+        const material = new THREE.ShaderMaterial({
+          uniforms,
+          transparent: true,
+          depthWrite: false,
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = vec4(position.xy, 0.0, 1.0);
+            }
+          `,
+          fragmentShader: `
+            precision mediump float;
+            varying vec2 vUv;
+            uniform float uTime;
+            uniform vec2 uResolution;
+            uniform vec2 uMouse;
+            uniform vec3 uColorBg;
+            uniform vec3 uColorWave;
+
+            void main() {
+              vec2 uv = vUv;
+              float aspect = uResolution.x / max(uResolution.y, 1.0);
+              vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
+
+              float wave1 = sin(p.x * 3.4 + uTime * 0.65) * 0.14 + cos(p.x * 1.7 - uTime * 0.4) * 0.08;
+              float wave2 = sin(p.x * 5.2 - uTime * 0.85) * 0.09;
+              float dist1 = abs(p.y - wave1 + 0.08);
+              float dist2 = abs(p.y - wave2 - 0.14);
+
+              float line1 = smoothstep(0.018, 0.0, dist1) * 0.42;
+              float line2 = smoothstep(0.024, 0.0, dist2) * 0.24;
+
+              vec2 m = vec2((uMouse.x - 0.5) * aspect, (1.0 - uMouse.y) - 0.5);
+              float mGlow = exp(-length(p - m) * 2.8) * 0.16;
+
+              // Subtle 2D acoustic grid (WebGL1 & WebGL2 compatible)
+              vec2 grid = abs(fract(p * 8.0 - 0.5) - 0.5) / 0.025;
+              float gridLine = 1.0 - min(min(grid.x, grid.y), 1.0);
+              float gridAlpha = gridLine * 0.035;
+
+              vec3 col = uColorBg + uColorWave * (line1 + line2 + mGlow + gridAlpha);
+              gl_FragColor = vec4(col, 0.88);
+            }
+          `
+        });
+
+        const geometry = new THREE.PlaneGeometry(2, 2);
+        const quad = new THREE.Mesh(geometry, material);
+        scene.add(quad);
+
+        const updateSize = () => {
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          renderer.setSize(w, h, false);
+          uniforms.uResolution.value.set(w, h);
+        };
+        updateSize();
+
+        const resizeObserver = new ResizeObserver(updateSize);
+        resizeObserver.observe(document.documentElement);
+
+        const onPointerMove = (e) => {
+          if (reducedMotion) return;
+          uniforms.uTargetMouse.value.set(
+            e.clientX / Math.max(window.innerWidth, 1),
+            e.clientY / Math.max(window.innerHeight, 1)
+          );
+        };
+        window.addEventListener('pointermove', onPointerMove, { passive: true });
+
+        let rafId = null;
+        let lastTime = performance.now();
+
+        const renderFrame = (now) => {
+          const dt = Math.min((now - lastTime) * 0.001, 0.05);
+          lastTime = now;
+          if (!reducedMotion) {
+            uniforms.uTime.value += dt;
+            uniforms.uMouse.value.lerp(uniforms.uTargetMouse.value, 0.08);
+          }
+          renderer.render(scene, camera);
+          if (!reducedMotion && !document.hidden) {
+            rafId = requestAnimationFrame(renderFrame);
+          }
+        };
+
+        const startLoop = () => {
+          if (rafId !== null) cancelAnimationFrame(rafId);
+          lastTime = performance.now();
+          if (reducedMotion) {
+            renderer.render(scene, camera);
+          } else if (!document.hidden) {
+            rafId = requestAnimationFrame(renderFrame);
+          }
+        };
+
+        const onVisibilityChange = () => {
+          if (document.hidden && rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          } else if (!document.hidden) {
+            startLoop();
+          }
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+
+        const disposeAll = () => {
+          if (rafId !== null) cancelAnimationFrame(rafId);
+          resizeObserver.disconnect();
+          window.removeEventListener('pointermove', onPointerMove);
+          document.removeEventListener('visibilitychange', onVisibilityChange);
+          geometry.dispose();
+          material.dispose();
+          renderer.dispose();
+        };
+        window.addEventListener('pagehide', disposeAll, { once: true });
+
+        startLoop();
+      }
+    }
+  </script>
+</body>
+</html>
