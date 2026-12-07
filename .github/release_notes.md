@@ -1,3 +1,15 @@
+### 🎵 Openfy v1.3.8 - Stream Reliability, Chunked Audio Caching & Spotify TOTP Sync
+
+**Openfy v1.3.8** ports key stream-reliability and authentication improvements from ShadeTube to prevent mid-song playback cutoffs and improve Spotify Web Player token stability.
+
+#### Fixed & Improved in v1.3.8
+* **Last-Byte Stream Validation**: `YouTubeAudioResolver` now verifies `googlevideo.com` streams at the end of the file (`totalLength - 2` to `totalLength - 1` via `Content-Range`) before playback, rejecting truncated/capped streams up front.
+* **256 MB Chunked Local Audio Caching**: `MusicService` now wraps ExoPlayer's HTTP data source in Media3 `CacheDataSource.Factory` backed by a 256 MB LRU `SimpleCache`, preventing long-lived HTTP connections from being throttled or dropped mid-song.
+* **Spotify Server-Time TOTP & Rotating Nuances**: `SpotifyClient` (`app`) now syncs with `/api/server-time`, fetches rotating `nuances.json` secrets with `v61` fallback, and uses `reason=transport` when `sp_dc` is present.
+* **Pure Kotlin Crypto Helpers**: Added pure Kotlin `PureSha1` and `PlatformTime` in `composeApp/commonMain` for cross-platform TOTP support.
+
+---
+
 ### 🎵 Openfy v1.3.7 - Android Lock Screen & Notification Media Controls + Dual-Account Sync
 
 **Openfy v1.3.7** fixes Android notification & lock-screen playback visibility and transport controls, alongside **Dual-Account Sync** across Spotify and YouTube Music.
